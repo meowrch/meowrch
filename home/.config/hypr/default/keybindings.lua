@@ -11,6 +11,20 @@ local bin = os.getenv("XDG_BIN_HOME") or (os.getenv("HOME") .. "/bin")
 local home = os.getenv("HOME")
 ------------------------------------------------------------------------------------------------
 
+-- ==> MEWLINE BINDS
+------------------------------------------------------------------------------------------------
+local mewMod = "ALT"
+
+hl.bind(mainMod .. " + " .. mewMod .. " + P", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'power-menu'"), {description = "Open power menu module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + D", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'date-notification'"), {description = "Open date & notification module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + B", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'bluetooth'"), {description = "Open bluetooth module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + A", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'app-launcher'"), {description = "Open app launcher module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + W", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'wallpapers'"), {description = "Open wallpapers module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + less", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'emoji'"), {description = "Open emoji picker module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + V", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'clipboard'"), {description = "Open clipboard module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + N", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'network'"), {description = "Open network module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + T", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'pawlette-themes'"), {description = "Open pawlette themes module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + Tab", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'workspaces'"), {description = "Open workspaces module"})
 
 -- ==> SYSTEM BINDS
 ------------------------------------------------------------------------------------------------
