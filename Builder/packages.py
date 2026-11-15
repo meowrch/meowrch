@@ -68,7 +68,7 @@ BASE = Packages(
             ##==> Customization: Themes, icons and cursors
             ###########################################
             "bibata-cursor-theme-bin", "tela-circle-icon-theme-dracula",
-            "pawlette", "firefox-gnome-theme",
+            "pawlette", "firefox-gnome-theme", "tg-config",
             
             ##==> CLI-Tools
             ###########################################
@@ -98,7 +98,6 @@ CUSTOM = {
 	},
     "social_media": {
 		"telegram-desktop": PackageInfo("Popular messenger", recommended=True, selected=True),
-        "tg-config": PackageInfo("An extension for configuring Telegram via a config file", recommended=True, aur=True, selected=True),
         "discord": PackageInfo("Popular social platform", recommended=True),
 		"vesktop": PackageInfo("Custom Discord client", recommended=True, aur=True)
 	},
@@ -112,7 +111,18 @@ CUSTOM = {
         "yandex-music": PackageInfo("Personal recommendations, selections for any occasion and new music", aur=True, recommended=True),
         "spotify": PackageInfo("A proprietary music streaming service", aur=True, recommended=True)
 	},
+    "graphics": {
+        "artcraft-bin": PackageInfo("Exact copy of Adobe Photoshop, vibe-coded but honestly cool", aur=True, recommended=True),
+        "vectorcraft-bin": PackageInfo("Exact copy of Adobe Illustrator, vibe-coded but honestly cool", aur=True, recommended=True),
+        "krita": PackageInfo("Digital painting and illustration app", recommended=True),
+        "inkscape": PackageInfo("Vector graphics editor", recommended=True),
+        "gimp": PackageInfo("Powerful image editor"),
+        "imagemagick": PackageInfo("Command-line image manipulation tools")
+    },
     "office": {
+        "wordcraft-bin": PackageInfo("Exact copy of Microsoft Word, vibe-coded but honestly cool", aur=True, recommended=True),
+        "gridcraft-bin": PackageInfo("Exact copy of Microsoft Excel, vibe-coded but honestly cool", aur=True, recommended=True),
+        "deckcraft-bin": PackageInfo("Exact copy of Microsoft PowerPoint, vibe-coded but honestly cool", aur=True, recommended=True),
         "libreoffice-fresh": PackageInfo("Comprehensive office suite for word processing, spreadsheets, and presentations"),
         "onlyoffice-bin": PackageInfo("Office suite that allows collaborative editing of documents", aur=True, recommended=True),
 		"evince": PackageInfo("Document viewer", selected=True, recommended=True)
