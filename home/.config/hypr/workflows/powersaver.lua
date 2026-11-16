@@ -27,7 +27,11 @@ hl.config({
 
 -- ##===> Rules
 -- ############################################# 
-hl.config.animations.enabled = false
+hl.config({
+    animations = {
+        enabled = false,
+    }
+})
 
 hl.window_rule({
     match = { class = "(.*)" },
