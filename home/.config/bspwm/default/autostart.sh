@@ -2,7 +2,9 @@
 
 xrdb merge $HOME/.config/X11/Xresources
 xsettingsd &
-dunst &
+# dunst is NOT started here: mewline-qs owns org.freedesktop.Notifications
+# when it runs. For polybar sessions dunst is dbus-activated on demand at
+# the first notification (org.knopwob.dunst.service).
 
 ##==> Picom 
 ##########################################################

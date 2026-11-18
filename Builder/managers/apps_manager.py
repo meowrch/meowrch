@@ -3,7 +3,6 @@ from .custom_apps.grub import GrubConfigurer
 from .custom_apps.plymouth import PlymouthConfigurer
 from .custom_apps.sddm import SDDMConfigurer
 from .custom_apps.vscode import VSCodeConfigurer
-from .custom_apps.mewline import MewlineConfigurer
 
 
 class AppsManager:
@@ -40,5 +39,5 @@ class AppsManager:
         GrubConfigurer().setup()
 
     @staticmethod
-    def configure_mewline() -> None:
-        MewlineConfigurer().setup()
+    def configure_quickshell() -> None:
+        QuickshellConfigurer().setup()

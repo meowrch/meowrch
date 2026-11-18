@@ -93,7 +93,7 @@ hl.config({
     },
     decoration = {
         dim_special = 0.3,
-        rounding = 10,
+        rounding = 32,
         blur = {
             special = true,
             enabled = true,

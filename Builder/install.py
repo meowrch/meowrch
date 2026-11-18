@@ -117,8 +117,6 @@ class Builder:
             )
             AppsManager.configure_code()
 
-            if self.build_options.install_hyprland:
-                AppsManager.configure_mewline()
 
             self.daemons_setting()
             PostInstallation.apply(self.build_options)

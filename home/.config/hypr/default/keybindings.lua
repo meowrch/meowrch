@@ -11,20 +11,25 @@ local bin = os.getenv("XDG_BIN_HOME") or (os.getenv("HOME") .. "/bin")
 local home = os.getenv("HOME")
 ------------------------------------------------------------------------------------------------
 
--- ==> MEWLINE BINDS
+-- ==> MEWLINE-QS BINDS (замена старых fabric-cli биндов)
 ------------------------------------------------------------------------------------------------
 local mewMod = "ALT"
+local mewQs = "quickshell -p /usr/share/mewline-qs/quickshell ipc call widgets toggle"
 
-hl.bind(mainMod .. " + " .. mewMod .. " + P", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'power-menu'"), {description = "Open power menu module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + D", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'date-notification'"), {description = "Open date & notification module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + B", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'bluetooth'"), {description = "Open bluetooth module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + A", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'app-launcher'"), {description = "Open app launcher module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + W", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'wallpapers'"), {description = "Open wallpapers module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + less", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'emoji'"), {description = "Open emoji picker module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + V", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'clipboard'"), {description = "Open clipboard module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + N", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'network'"), {description = "Open network module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + T", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'pawlette-themes'"), {description = "Open pawlette themes module"})
-hl.bind(mainMod .. " + " .. mewMod .. " + Tab", hl.dsp.exec_cmd("fabric-cli invoke-action mewline dynamic-island-open 'workspaces'"), {description = "Open workspaces module"})
+hl.bind(mainMod .. " + " .. mewMod .. " + A", hl.dsp.exec_cmd(mewQs .. " launcher"), {description = "Mewline: app launcher"})
+hl.bind(mainMod .. " + " .. mewMod .. " + C", hl.dsp.exec_cmd(mewQs .. " calendar"), {description = "Mewline: calendar"})
+hl.bind(mainMod .. " + " .. mewMod .. " + N", hl.dsp.exec_cmd(mewQs .. " wifiMenu"), {description = "Mewline: wifi networks"})
+hl.bind(mainMod .. " + " .. mewMod .. " + B", hl.dsp.exec_cmd(mewQs .. " bluetoothMenu"), {description = "Mewline: bluetooth devices"})
+hl.bind(mainMod .. " + " .. mewMod .. " + V", hl.dsp.exec_cmd(mewQs .. " clipboard"), {description = "Mewline: clipboard"})
+hl.bind(mainMod .. " + " .. mewMod .. " + W", hl.dsp.exec_cmd(mewQs .. " wallpaper"), {description = "Mewline: wallpapers"})
+hl.bind(mainMod .. " + " .. mewMod .. " + T", hl.dsp.exec_cmd(mewQs .. " pawlette"), {description = "Mewline: pawlette themes"})
+hl.bind(mainMod .. " + " .. mewMod .. " + P", hl.dsp.exec_cmd(mewQs .. " powerMenu"), {description = "Mewline: power menu"})
+hl.bind(mainMod .. " + " .. mewMod .. " + M", hl.dsp.exec_cmd(mewQs .. " music"), {description = "Mewline: music"})
+hl.bind(mainMod .. " + " .. mewMod .. " + U", hl.dsp.exec_cmd(mewQs .. " systemUsage"), {description = "Mewline: system usage"})
+hl.bind(mainMod .. " + " .. mewMod .. " + I", hl.dsp.exec_cmd(mewQs .. " dashboard"), {description = "Mewline: dashboard"})
+hl.bind(mainMod .. " + " .. mewMod .. " + O", hl.dsp.exec_cmd(mewQs .. " mewline_settings"), {description = "Mewline: settings"})
+hl.bind(mainMod .. " + " .. mewMod .. " + L", hl.dsp.exec_cmd("sh -c 'if [ \"$XDG_SESSION_TYPE\" = x11 ]; then betterlockscreen -l dim; else hyprlock; fi'"), {description = "Lock screen (hyprlock/betterlockscreen)"})
+------------------------------------------------------------------------------------------------
 
 -- ==> SYSTEM BINDS
 ------------------------------------------------------------------------------------------------

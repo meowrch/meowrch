@@ -35,43 +35,55 @@ super + shift + y
 ##############################################################################################
 # Description: Open power menu module
 super + alt + p
-    fabric-cli invoke-action mewline dynamic-island-open "power-menu"
+    socat - UNIX-CONNECT:/tmp/quickshell_powerMenu
 
 # Description: Open date & notification module
 super + alt + d
-    fabric-cli invoke-action mewline dynamic-island-open "date-notification"
+    socat - UNIX-CONNECT:/tmp/quickshell_calendar
 
-# Description: Open bluetooth module
+# Description: Open bluetooth module (straight to the device list)
 super + alt + b
-    fabric-cli invoke-action mewline dynamic-island-open "bluetooth"
+    socat - UNIX-CONNECT:/tmp/quickshell_bluetoothMenu
 
 # Description: Open app launcher module
 super + alt + a
-    fabric-cli invoke-action mewline dynamic-island-open "app-launcher"
+    socat - UNIX-CONNECT:/tmp/quickshell_launcher
 
 # Description: Open wallpapers module
 super + alt + w
-    fabric-cli invoke-action mewline dynamic-island-open "wallpapers"
+    socat - UNIX-CONNECT:/tmp/quickshell_wallpaper
 
 # Description: Open emoji picker module
 super + alt + less
-    fabric-cli invoke-action mewline dynamic-island-open "emoji"
+    $HOME/.local/bin/rofi-menus/rofimoji.sh
 
 # Description: Open clipboard module
 super + alt + v
-    fabric-cli invoke-action mewline dynamic-island-open "clipboard"
+    socat - UNIX-CONNECT:/tmp/quickshell_clipboard
 
-# Description: Open network module
+# Description: Open wifi networks module (straight to the network list)
 super + alt + n
-    fabric-cli invoke-action mewline dynamic-island-open "network"
+    socat - UNIX-CONNECT:/tmp/quickshell_wifiMenu
 
 # Description: Open pawlette themes module
 super + alt + t
-    fabric-cli invoke-action mewline dynamic-island-open "pawlette-themes"
+    socat - UNIX-CONNECT:/tmp/quickshell_pawlette
 
-# Description: Open workspaces module
-super + alt + Tab
-    fabric-cli invoke-action mewline dynamic-island-open "workspaces"
+# Description: Open dashboard / system info module
+super + alt + i
+    socat - UNIX-CONNECT:/tmp/quickshell_dashboard
+
+# Description: Open system usage module
+super + alt + u
+    socat - UNIX-CONNECT:/tmp/quickshell_systemUsage
+
+# Description: Open mewline settings
+super + alt + o
+    socat - UNIX-CONNECT:/tmp/quickshell_mewline_settings
+
+# Description: Open music module
+super + alt + m
+    socat - UNIX-CONNECT:/tmp/quickshell_music
 ##############################################################################################
 
 

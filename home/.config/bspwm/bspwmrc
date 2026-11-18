@@ -27,6 +27,7 @@ dbus-update-activation-environment --systemd --all
 
 MODULES_DIR="$HOME/.config/bspwm/default"
 
+. "$MODULES_DIR/quickshell.sh"
 . "$MODULES_DIR/initial.sh"
 . "$MODULES_DIR/monitors.sh"
 . "$MODULES_DIR/autostart.sh"

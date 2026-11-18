@@ -72,7 +72,8 @@ BASE = Packages(
             
             ##==> CLI-Tools
             ###########################################
-            "cava", "pokemon-colorscripts",
+            "cava", "pokemon-colorscripts", "quickshell", "mewline-qs",
+            "xdotool",
             
             ##==> Fonts
             ###########################################
@@ -80,7 +81,7 @@ BASE = Packages(
 		],
 		bspwm_packages=["xkb-switch", "betterlockscreen"],
 		hyprland_packages=[
-			"hyprprop", "grimblast-git", "mewline"
+			"hyprprop", "grimblast-git"
 		]
 	)
 )

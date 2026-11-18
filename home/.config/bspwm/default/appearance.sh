@@ -18,6 +18,9 @@ xsetroot -cursor_name left_ptr
 # Configure gaps and window gap size
 bspc config gapless_monocle false
 bspc config window_gap 10
+bspc config left_padding 5 
+bspc config right_padding 5 
+bspc config bottom_padding 3 
 
 # Configure actions for moving and resizing floating windows with the mouse
 bspc config pointer_modifier mod4

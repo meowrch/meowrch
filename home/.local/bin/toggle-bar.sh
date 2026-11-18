@@ -13,9 +13,14 @@
 declare -A BAR_CMD
 declare -A BAR_PROCESS
 
+# quickshell (mewline-qs) — same shell on both WMs, runs read-only from
+# the AUR package path (no copy in ~/.config). On bspwm the autostart
+# module (~/.config/bspwm/default/quickshell.sh, sourced from bspwmrc)
+# tags the shell windows — its healing loop re-tags after every restart,
+# so a plain relaunch here is safe.
 # hyprland
-BAR_CMD["mewline"]="${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s mewline"
-BAR_PROCESS["mewline"]="mewline"
+BAR_CMD["quickshell"]="${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s quickshell -p /usr/share/mewline-qs/quickshell"
+BAR_PROCESS["quickshell"]="quickshell"
 
 BAR_CMD["waybar"]="${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s waybar"
 BAR_PROCESS["waybar"]="waybar"
@@ -24,8 +29,8 @@ BAR_PROCESS["waybar"]="waybar"
 BAR_CMD["polybar"]="$HOME/.config/polybar/launch.sh"
 BAR_PROCESS["polybar"]="polybar"
 
-BAR_CMD["mewline-bspwm"]="mewline"
-BAR_PROCESS["mewline-bspwm"]="mewline"
+BAR_CMD["quickshell"]="quickshell -p /usr/share/mewline-qs/quickshell"
+BAR_PROCESS["quickshell"]="quickshell"
 
 # Add new bars in the same way:
 # BAR_CMD["mybar"]="$HOME/.config/mybar/start.sh"
@@ -33,8 +38,8 @@ BAR_PROCESS["mewline-bspwm"]="mewline"
 
 # Available bars per window manager
 declare -A WM_BARS
-WM_BARS["hyprland"]="mewline waybar"
-WM_BARS["bspwm"]="mewline-bspwm polybar"
+WM_BARS["hyprland"]="quickshell waybar"
+WM_BARS["bspwm"]="quickshell polybar"
 
 # ---------- Initial setup ----------
 STATE_DIR="$HOME/.cache/meowrch"
@@ -130,6 +135,12 @@ ensure_bar_running() {
     pgrep -x "$process_name" >/dev/null
 }
 
+needs_top_padding() {
+    # quickshell reserves space through EWMH struts; polybar needs a manual
+    # bspwm padding.
+    [[ "$1" != "quickshell" ]]
+}
+
 stop_bar() {
     local bar_name="$1"
     local process_name="${BAR_PROCESS[$bar_name]:-$bar_name}"
@@ -142,6 +153,7 @@ stop_bar() {
         fi
     fi
 }
+
 
 get_next_bar() {
     local current="$1"
@@ -190,7 +202,7 @@ case "$ACTION" in
 
     launch_bar "$current_bar"
 
-    if [[ "$WM" == "bspwm" ]]; then
+    if [[ "$WM" == "bspwm" ]] && needs_top_padding "$current_bar"; then
         bspc config -m focused top_padding 31 2>/dev/null
     fi
     ;;
@@ -215,7 +227,7 @@ case "$ACTION" in
             echo "Error: failed to start '$current_bar'." >&2
             exit 1
         fi
-        if [[ "$WM" == "bspwm" ]]; then
+        if [[ "$WM" == "bspwm" ]] && needs_top_padding "$current_bar"; then
             bspc config -m focused top_padding 31 2>/dev/null
         fi
     fi
