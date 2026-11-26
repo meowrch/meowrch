@@ -131,18 +131,20 @@ Dual-boot Windows/Linux = ад с Bluetooth.
 ### **Интерактивный центр управления системой:**
 
 - **Compact mode** — информация об активном окне и играющей музыке
-- **Information menu** — календарь и история уведомлений (Super+Alt+D)
-- **App launcher** — запуск приложений (Super+Alt+A)
-- **Wallpapers** — смена обоев с превью (Super+Alt+W)
-- **Emoji picker** — выбор эмодзи (Super+Alt+.)
-- **Clipboard** — история буфера обмена (Super+Alt+V)
+- **Information menu** — календарь и история уведомлений (Super+D)
+- **App launcher** — запуск приложений (Super+A)
+- **Wallpapers** — смена обоев с превью (Super+W)
+- **Emoji picker** — выбор эмодзи (Super+.)
+- **Clipboard** — история буфера обмена (Super+V)
 - **Network manager** — Wi-Fi и Ethernet (Super+Alt+N)
-- **Workspaces** — менеджер окон и воркспейсов (Super+Alt+Tab)
-- **Bluetooth** — управление устройствами (Super+Alt+B)
+- **Bluetooth** — управление устройствами (Super+B)
 
 > [!NOTE]
 > Да-да. **Это всё — в одной утилите**. \
 > Вместо настройки Rofi + Waybar + Dunst + wlogout + network-manager-applet + clipboard manager — **одна команда установки**.
+
+> [!TIP]
+> Пока запущен mewline-qs, те же самые сочетания (Super+A, Super+W, Super+V, …) открывают его виджеты — на polybar/waybar вместо них открываются rofi-меню. Один набор хоткеев для любой статус-бары, без дополнительных модификаторов (`menu-dispatch.sh`).
 
 
 <div align="center">

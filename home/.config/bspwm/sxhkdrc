@@ -31,59 +31,20 @@ super + shift + y
 ##############################################################################################
 
 
-##==> Mewline
+##==> MENU DISPATCH (mewline-qs widgets ↔ rofi menus)
+# One binding per menu for every status bar: while mewline-qs (quickshell)
+# is running, its widget toggles; otherwise the rofi menu opens
+# (menu-dispatch.sh). Wi-Fi stays on Super+Alt: Super+N is taken by the
+# notification center. Bar management lives in its own rofi menu
+# (rofi-menus/bar-menu.sh) on Super+Shift+B.
 ##############################################################################################
-# Description: Open power menu module
-super + alt + p
-    socat - UNIX-CONNECT:/tmp/quickshell_powerMenu
-
-# Description: Open date & notification module
-super + alt + d
-    socat - UNIX-CONNECT:/tmp/quickshell_calendar
-
-# Description: Open bluetooth module (straight to the device list)
-super + alt + b
-    socat - UNIX-CONNECT:/tmp/quickshell_bluetoothMenu
-
-# Description: Open app launcher module
-super + alt + a
-    socat - UNIX-CONNECT:/tmp/quickshell_launcher
-
-# Description: Open wallpapers module
-super + alt + w
-    socat - UNIX-CONNECT:/tmp/quickshell_wallpaper
-
-# Description: Open emoji picker module
-super + alt + less
-    $HOME/.local/bin/rofi-menus/rofimoji.sh
-
-# Description: Open clipboard module
-super + alt + v
-    socat - UNIX-CONNECT:/tmp/quickshell_clipboard
-
 # Description: Open wifi networks module (straight to the network list)
 super + alt + n
-    socat - UNIX-CONNECT:/tmp/quickshell_wifiMenu
+    sh $XDG_BIN_HOME/menu-dispatch.sh wifi
 
-# Description: Open pawlette themes module
-super + alt + t
-    socat - UNIX-CONNECT:/tmp/quickshell_pawlette
-
-# Description: Open dashboard / system info module
-super + alt + i
-    socat - UNIX-CONNECT:/tmp/quickshell_dashboard
-
-# Description: Open system usage module
-super + alt + u
-    socat - UNIX-CONNECT:/tmp/quickshell_systemUsage
-
-# Description: Open mewline settings
-super + alt + o
-    socat - UNIX-CONNECT:/tmp/quickshell_mewline_settings
-
-# Description: Open music module
-super + alt + m
-    socat - UNIX-CONNECT:/tmp/quickshell_music
+# Description: Open power menu
+super + p
+    sh $XDG_BIN_HOME/menu-dispatch.sh power
 ##############################################################################################
 
 
@@ -99,14 +60,14 @@ super + e
 
 # Description: Select wallpaper
 super + w
-    sh $XDG_BIN_HOME/rofi-menus/wallpaper-selector.sh
+    sh $XDG_BIN_HOME/menu-dispatch.sh wallpaper
 
 # Description: Select theme
 super + t
-    sh $XDG_BIN_HOME/rofi-menus/theme-selector.sh
+    sh $XDG_BIN_HOME/menu-dispatch.sh theme
 
 # Description: Pin window
-super + p
+super + shift + space
     bash -c ' \
     win_id=$(bspc query -N -n focused); \
     is_sticky=$(bspc query -N -n "$win_id.sticky"); \
@@ -125,15 +86,35 @@ super + p
 
 # Description: Open clipboard manager
 super + v
-    sh $XDG_BIN_HOME/rofi-menus/clipboard-manager.sh
+    sh $XDG_BIN_HOME/menu-dispatch.sh clipboard
 
 # Description: Open application launcher
 super + a
-    rofi -show drun
+    sh $XDG_BIN_HOME/menu-dispatch.sh launcher
 
-# Description: Open power menu
-super + x
-    sh $XDG_BIN_HOME/rofi-menus/powermenu.sh
+# Description: Toggle notification center
+super + n
+    sh $XDG_BIN_HOME/menu-dispatch.sh notify
+
+# Description: Open calendar
+super + d
+    sh $XDG_BIN_HOME/menu-dispatch.sh calendar
+
+# Description: Open music module
+super + m
+    sh $XDG_BIN_HOME/menu-dispatch.sh music
+
+# Description: Open system usage module
+super + u
+    sh $XDG_BIN_HOME/menu-dispatch.sh usage
+
+# Description: Open dashboard / system info module
+super + i
+    sh $XDG_BIN_HOME/menu-dispatch.sh dashboard
+
+# Description: Open mewline settings
+super + o
+    sh $XDG_BIN_HOME/menu-dispatch.sh settings
 
 # Description: Lock screen
 super + l
@@ -143,17 +124,17 @@ super + l
 super + c
     sh $XDG_BIN_HOME/color-picker.sh
 
-# Description: Toggle status bar
+# Description: Open bluetooth devices
 super + b
-    sh $XDG_BIN_HOME/toggle-bar.sh --toggle --wm bspwm
+    sh $XDG_BIN_HOME/menu-dispatch.sh bluetooth
 
-# Description: Switch status bar
+# Description: Open status bar menu
 super + shift + b 
-	sh $XDG_BIN_HOME/toggle-bar.sh --next --wm bspwm
+	sh $XDG_BIN_HOME/rofi-menus/bar-menu.sh
 
 # Description: Open emoji picker
 super + period
-    sh $XDG_BIN_HOME/rofi-menus/rofimoji.sh
+    sh $XDG_BIN_HOME/menu-dispatch.sh emoji
 
 # Description: Open system monitor
 ctrl + shift + Escape 

@@ -130,18 +130,20 @@ We solved this agonizing problem.
 ### **Interactive system control center:**
 
 - **Compact mode** — information about active window and playing music
-- **Information menu** — calendar and notification history (Super+Alt+D)
-- **App launcher** — application launcher (Super+Alt+A)
-- **Wallpapers** — wallpaper change with preview (Super+Alt+W)
-- **Emoji picker** — emoji selection (Super+Alt+.)
-- **Clipboard** — clipboard history (Super+Alt+V)
+- **Information menu** — calendar and notification history (Super+D)
+- **App launcher** — application launcher (Super+A)
+- **Wallpapers** — wallpaper change with preview (Super+W)
+- **Emoji picker** — emoji selection (Super+.)
+- **Clipboard** — clipboard history (Super+V)
 - **Network manager** — Wi-Fi and Ethernet (Super+Alt+N)
-- **Workspaces** — windows and workspaces manager (Super+Alt+Tab)
-- **Bluetooth** — device management (Super+Alt+B)
+- **Bluetooth** — device management (Super+B)
 
 > [!NOTE]
 > Yes-yes. **All this is in one utility**. \
 > Instead of configuring Rofi + Waybar + Dunst + wlogout + network-manager-applet + clipboard manager — **one installation command**.
+
+> [!TIP]
+> While mewline-qs is running, the same keybindings (Super+A, Super+W, Super+V, …) open its widgets — with polybar/waybar they open the rofi menus instead. One set of hotkeys for every bar, no extra modifier prefixes (`menu-dispatch.sh`).
 
 
 <div align="center">
