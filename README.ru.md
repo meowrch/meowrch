@@ -85,7 +85,7 @@ Dual-boot Windows/Linux = ад с Bluetooth.
 | **Open-source разработка** | Мы поддерживаем развитие Linux, разрабатывая собственные компоненты, **полезные мировому сообществу Linux**. [**Подробнее тут**](https://github.com/meowrch/) |
 | **Автоматизация** | Установка **за 10 минут**, полная настройка и оптимизация — **без ручной правки конфигов** |
 | **Эргономика** | Горячие клавиши продуманы **до мелочей** — работай быстрее |
-| **Два окружения** | BSPWM (X11) или Hyprland (Wayland) — **стабильность или современность** |
+| **Три окружения** | BSPWM (X11), Hyprland (Wayland) или Niri (Wayland) — **стабильность, современность или свежий скролл** |
 | **Легковесность** |  **1 GB RAM** при старте системы — благодаря [легковесным компонентам](https://meowrch.github.io/ru/introduction/сomponent-selection-philosophy/) |
 </div>
 
@@ -205,7 +205,7 @@ reboot
 </tr>
 <tr>
 <td><b>🪟 Оконные менеджеры</b></td>
-<td><a href="https://github.com/baskerville/bspwm">BSPWM</a> (X11) | <a href="https://hyprland.org/">Hyprland</a> (Wayland)</td>
+<td><a href="https://github.com/baskerville/bspwm">BSPWM</a> (X11) | <a href="https://hyprland.org/">Hyprland</a> (Wayland) | <a href="https://github.com/YaLTeR/niri">Niri</a> (Wayland)</td>
 </tr>
 <tr>
 <td><b>📊 Панели</b></td>

@@ -84,7 +84,7 @@ We solved this agonizing problem.
 | **Open-source development** | We support Linux development by creating our own components, **useful for the global Linux community**. [**More details here**](https://github.com/meowrch/) |
 | **Automation** | Installation **in 10 minutes**, complete setup and optimization — **without manual config editing** |
 | **Ergonomics** | Hotkeys are thought out **down to the smallest detail** — work faster |
-| **Two environments** | BSPWM (X11) or Hyprland (Wayland) — **stability or modernity** |
+| **Three environments** | BSPWM (X11), Hyprland (Wayland) or Niri (Wayland) — **stability, modernity or a fresh scroll** |
 | **Lightweight** |  **1 GB RAM** at system startup — thanks to [lightweight components](https://meowrch.github.io/en/introduction/сomponent-selection-philosophy/) |
 </div>
 
@@ -204,7 +204,7 @@ In addition to the standard Arch Linux installation, the Meowrch community maint
 </tr>
 <tr>
 <td><b>🪟 Window Managers</b></td>
-<td><a href="https://github.com/baskerville/bspwm">BSPWM</a> (X11) | <a href="https://hyprland.org/">Hyprland</a> (Wayland)</td>
+<td><a href="https://github.com/baskerville/bspwm">BSPWM</a> (X11) | <a href="https://hyprland.org/">Hyprland</a> (Wayland) | <a href="https://github.com/YaLTeR/niri">Niri</a> (Wayland)</td>
 </tr>
 <tr>
 <td><b>📊 Panels</b></td>
