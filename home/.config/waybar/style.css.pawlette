@@ -52,6 +52,33 @@ tooltip {
     color: @main-fg;
     animation: ws_normal 20s ease-in-out 1;
 }
+/* adw-gtk3 leaks button.text-button { padding: 10px } and min-width into
+   waybar buttons — re-assert tight sizing at app level (same selector wins
+   by provider priority) */
+#workspaces button,
+#workspaces button.text-button {
+    min-width: 0px;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+/* Niri parity: collapse empty workspaces (hyprland module shows occupied +
+   active only; the niri module needs this CSS because named workspaces 1-10
+   always exist). font-size:0 collapses the label so no gaps remain. */
+#workspaces button.empty:not(.focused):not(.active),
+#workspaces button.empty:not(.focused):not(.active) label {
+    opacity: 0;
+    font-size: 0px;
+    min-width: 0px;
+    padding: 0px;
+    padding-left: 0px;
+    padding-right: 0px;
+    margin: 0px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+}
+
 
 #workspaces button.active {
     background: @wb-act-bg;
@@ -119,6 +146,7 @@ tooltip {
 #clock,
 #idle_inhibitor,
 #language,
+#custom-niri-layout,
 #custom-capslock,
 #custom-l_end,
 #custom-r_end {

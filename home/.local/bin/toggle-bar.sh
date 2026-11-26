@@ -13,13 +13,16 @@
 declare -A BAR_CMD
 declare -A BAR_PROCESS
 
-# quickshell (mewline-qs) — same shell on both WMs, runs read-only from
-# the AUR package path (no copy in ~/.config). On bspwm the autostart
-# module (~/.config/bspwm/default/quickshell.sh, sourced from bspwmrc)
-# tags the shell windows — its healing loop re-tags after every restart,
-# so a plain relaunch here is safe.
-# hyprland
-BAR_CMD["quickshell"]="${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s quickshell -p /usr/share/mewline-qs/quickshell"
+# quickshell (mewline-qs) — same shell on all WMs, runs read-only from
+# the AUR package path (no copy in ~/.config). MEWLINE_QS_DIR redirects
+# it to a dev checkout (same override the bspwm autostart module uses).
+# On bspwm the autostart module (~/.config/bspwm/default/quickshell.sh,
+# sourced from bspwmrc) tags the shell windows — its healing loop
+# re-tags after every restart, so a plain relaunch here is safe.
+QS_PATH="quickshell -p \"${MEWLINE_QS_DIR:-/usr/share/mewline-qs/quickshell}\""
+
+# hyprland / niri / bspwm
+BAR_CMD["quickshell"]="$QS_PATH"
 BAR_PROCESS["quickshell"]="quickshell"
 
 BAR_CMD["waybar"]="${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s waybar"
@@ -29,9 +32,6 @@ BAR_PROCESS["waybar"]="waybar"
 BAR_CMD["polybar"]="$HOME/.config/polybar/launch.sh"
 BAR_PROCESS["polybar"]="polybar"
 
-BAR_CMD["quickshell"]="quickshell -p /usr/share/mewline-qs/quickshell"
-BAR_PROCESS["quickshell"]="quickshell"
-
 # Add new bars in the same way:
 # BAR_CMD["mybar"]="$HOME/.config/mybar/start.sh"
 # BAR_PROCESS["mybar"]="mybar"
@@ -40,6 +40,7 @@ BAR_PROCESS["quickshell"]="quickshell"
 declare -A WM_BARS
 WM_BARS["hyprland"]="quickshell waybar"
 WM_BARS["bspwm"]="quickshell polybar"
+WM_BARS["niri"]="quickshell waybar"
 
 # ---------- Initial setup ----------
 STATE_DIR="$HOME/.cache/meowrch"
@@ -80,6 +81,7 @@ else
     case "$XDG_DESKTOP" in
         hyprland|hyprland*) WM="hyprland" ;;
         bspwm|bspwm*)       WM="bspwm" ;;
+        niri|niri*)         WM="niri" ;;
         *)
             echo "Unsupported window manager: $XDG_DESKTOP"
             exit 1

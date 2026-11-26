@@ -17,34 +17,27 @@ PLAIN_MODE=false
 CAPS_ICON="󰪛 "
 
 get_lang() {
+    # Keymap display name -> short code map (shared by both Wayland paths)
+    LANG_MAP='{
+        "English (US)": "EN", "English (UK)": "GB", "Russian": "RU",
+        "French": "FR", "German": "DE", "Spanish": "ES", "Italian": "IT",
+        "Portuguese": "PT", "Dutch": "NL", "Swedish": "SV", "Norwegian": "NO",
+        "Danish": "DA", "Finnish": "FI", "Polish": "PL", "Czech": "CS",
+        "Hungarian": "HU", "Greek": "EL", "Turkish": "TR", "Hebrew": "HE",
+        "Arabic": "AR", "Thai": "TH", "Chinese (Simplified)": "ZH-CN",
+        "Chinese (Traditional)": "ZH-TW", "Japanese": "JA", "Korean": "KO"
+    }'
+
     if [ "$SESSION_TYPE" == "wayland" ]; then
-        hyprctl devices -j | jq -r '.keyboards[] | select(.main == true).active_keymap | 
-        {
-            "English (US)": "EN",
-            "Russian": "RU",
-            "French": "FR",
-            "German": "DE",
-            "Spanish": "ES",
-            "Italian": "IT",
-            "Portuguese": "PT",
-            "Dutch": "NL",
-            "Swedish": "SV",
-            "Norwegian": "NO",
-            "Danish": "DA",
-            "Finnish": "FI",
-            "Polish": "PL",
-            "Czech": "CS",
-            "Hungarian": "HU",
-            "Greek": "EL",
-            "Turkish": "TR",
-            "Hebrew": "HE",
-            "Arabic": "AR",
-            "Thai": "TH",
-            "Chinese (Simplified)": "ZH-CN",
-            "Chinese (Traditional)": "ZH-TW",
-            "Japanese": "JA",
-            "Korean": "KO"
-        }[.]'
+        if [ "$XDG_CURRENT_DESKTOP" == "niri" ]; then
+            # niri: direct IPC query (an event-stream read would hang on
+            # head in an idle session); names are RMLVO display names, same
+            # as the hyprctl keymap names below
+            niri msg --json keyboard-layouts 2>/dev/null | jq -r --argjson map "$LANG_MAP" '
+                .names[.current_idx] as $n | ($map[$n] // $n)'
+        else
+            hyprctl devices -j | jq -r --argjson map "$LANG_MAP" '.keyboards[] | select(.main == true).active_keymap | ($map[.] // .)'
+        fi
     elif [ "$SESSION_TYPE" == "x11" ]; then
         xkb-switch -p
     fi
@@ -52,7 +45,14 @@ get_lang() {
 
 get_caps() {
     if [ "$SESSION_TYPE" == "wayland" ]; then
-        hyprctl devices -j | jq -r '.keyboards[] | select(.main == true).capsLock'
+        if [ "$XDG_CURRENT_DESKTOP" == "niri" ]; then
+            # niri has no keyboard IPC — read the kernel capslock LED
+            # (the same source mewline-qs polls)
+            caps=$(head -n1 /sys/class/leds/*::capslock/brightness 2>/dev/null)
+            [ "$caps" = "1" ] && echo true || echo false
+        else
+            hyprctl devices -j | jq -r '.keyboards[] | select(.main == true).capsLock'
+        fi
     elif [ "$SESSION_TYPE" == "x11" ]; then
         xset q | awk '/Caps Lock/ {print $4}'
     fi

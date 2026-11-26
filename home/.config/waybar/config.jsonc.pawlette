@@ -13,7 +13,7 @@
     ///////////////////////////////////////////////////////////////
 	"modules-left": [
         "custom/l_end","tray","custom/r_end",
-        "custom/l_end","hyprland/workspaces","custom/r_end",
+        "custom/l_end","hyprland/workspaces","niri/workspaces","custom/r_end",
         "custom/l_end","wlr/taskbar","custom/r_end",
         "custom/l_end","custom/media","custom/r_end","custom/padd"
     ],
@@ -23,7 +23,7 @@
 	"modules-right": [
 		"group/system-levels",
 		"custom/l_end","idle_inhibitor","clock","custom/r_end",
-        "custom/l_end","hyprland/language", "custom/capslock", "custom/r_end",
+        "custom/l_end","hyprland/language","custom/niri-layout", "custom/capslock", "custom/r_end",
 		"group/control-panel", 
         "custom/padd"
 	],
@@ -70,7 +70,14 @@
         "disable-scroll": false,
         "on-scroll-up": "hyprctl dispatch workspace -1",
         "on-scroll-down": "hyprctl dispatch workspace +1",
-        "persistent-workspaces": {}
+            "persistent-workspaces": {}
+    },
+    "niri/workspaces": {
+        "rotate": 0,
+        "all-outputs": true,
+        "current-only": false,
+        "on-scroll-up": "niri msg action focus-workspace-up",
+        "on-scroll-down": "niri msg action focus-workspace-down"
     },
 	"wlr/taskbar": {
 		"format": "{icon}",
@@ -194,8 +201,16 @@
 	    "scroll-step": 5,
         "tooltip": false
 	},
-	"hyprland/language": {
+	    "hyprland/language": {
         "format": "{short} {variant}",
+        "rotate": 0,
+        "tooltip": false
+    },
+    "custom/niri-layout": {
+        "exec": "sh -c '[ \"$XDG_CURRENT_DESKTOP\" = \"niri\" ] && sh ${XDG_BIN_HOME:-$HOME/bin}/kb-layout.sh --lang --plain'",
+        "return-type": "raw",
+        "format": "{}",
+        "interval": 2,
         "rotate": 0,
         "tooltip": false
     },
