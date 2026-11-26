@@ -11,24 +11,23 @@ local bin = os.getenv("XDG_BIN_HOME") or (os.getenv("HOME") .. "/bin")
 local home = os.getenv("HOME")
 ------------------------------------------------------------------------------------------------
 
--- ==> MEWLINE-QS BINDS (замена старых fabric-cli биндов)
+-- ==> MENU DISPATCH (mewline-qs widget, rofi fallback)
 ------------------------------------------------------------------------------------------------
-local mewMod = "ALT"
-local mewQs = "quickshell -p /usr/share/mewline-qs/quickshell ipc call widgets toggle"
+local dispatch = "sh " .. bin .. "/menu-dispatch.sh"
 
-hl.bind(mainMod .. " + " .. mewMod .. " + A", hl.dsp.exec_cmd(mewQs .. " launcher"), {description = "Mewline: app launcher"})
-hl.bind(mainMod .. " + " .. mewMod .. " + C", hl.dsp.exec_cmd(mewQs .. " calendar"), {description = "Mewline: calendar"})
-hl.bind(mainMod .. " + " .. mewMod .. " + N", hl.dsp.exec_cmd(mewQs .. " wifiMenu"), {description = "Mewline: wifi networks"})
-hl.bind(mainMod .. " + " .. mewMod .. " + B", hl.dsp.exec_cmd(mewQs .. " bluetoothMenu"), {description = "Mewline: bluetooth devices"})
-hl.bind(mainMod .. " + " .. mewMod .. " + V", hl.dsp.exec_cmd(mewQs .. " clipboard"), {description = "Mewline: clipboard"})
-hl.bind(mainMod .. " + " .. mewMod .. " + W", hl.dsp.exec_cmd(mewQs .. " wallpaper"), {description = "Mewline: wallpapers"})
-hl.bind(mainMod .. " + " .. mewMod .. " + T", hl.dsp.exec_cmd(mewQs .. " pawlette"), {description = "Mewline: pawlette themes"})
-hl.bind(mainMod .. " + " .. mewMod .. " + P", hl.dsp.exec_cmd(mewQs .. " powerMenu"), {description = "Mewline: power menu"})
-hl.bind(mainMod .. " + " .. mewMod .. " + M", hl.dsp.exec_cmd(mewQs .. " music"), {description = "Mewline: music"})
-hl.bind(mainMod .. " + " .. mewMod .. " + U", hl.dsp.exec_cmd(mewQs .. " systemUsage"), {description = "Mewline: system usage"})
-hl.bind(mainMod .. " + " .. mewMod .. " + I", hl.dsp.exec_cmd(mewQs .. " dashboard"), {description = "Mewline: dashboard"})
-hl.bind(mainMod .. " + " .. mewMod .. " + O", hl.dsp.exec_cmd(mewQs .. " mewline_settings"), {description = "Mewline: settings"})
-hl.bind(mainMod .. " + " .. mewMod .. " + L", hl.dsp.exec_cmd("sh -c 'if [ \"$XDG_SESSION_TYPE\" = x11 ]; then betterlockscreen -l dim; else hyprlock; fi'"), {description = "Lock screen (hyprlock/betterlockscreen)"})
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(dispatch .. " launcher"), {description = "Open app launcher"})
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(dispatch .. " clipboard"), {description = "Open clipboard manager"})
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(dispatch .. " wallpaper"), {description = "Select wallpaper"})
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(dispatch .. " theme"), {description = "Select theme"})
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(dispatch .. " power"), {description = "Open power menu"})
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(dispatch .. " notify"), {description = "Toggle notification center"})
+hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(dispatch .. " calendar"), {description = "Open calendar"})
+hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(dispatch .. " music"), {description = "Open music"})
+hl.bind(mainMod .. " + U", hl.dsp.exec_cmd(dispatch .. " usage"), {description = "Open system usage"})
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd(dispatch .. " dashboard"), {description = "Open dashboard"})
+hl.bind(mainMod .. " + O", hl.dsp.exec_cmd(dispatch .. " settings"), {description = "Open bar settings"})
+hl.bind(mainMod .. " + ALT + N", hl.dsp.exec_cmd(dispatch .. " wifi"), {description = "Open wifi networks"})
+hl.bind(mainMod .. " + code:60", hl.dsp.exec_cmd(dispatch .. " emoji"), {description = "Open emoji picker"})
 ------------------------------------------------------------------------------------------------
 
 -- ==> SYSTEM BINDS
@@ -36,26 +35,19 @@ hl.bind(mainMod .. " + " .. mewMod .. " + L", hl.dsp.exec_cmd("sh -c 'if [ \"$XD
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(term), {description = "Open terminal"})
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("nemo"), {description = "Open file manager"})
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd(term .. " -e btop"), {description = "Open system monitor"})
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("sh " .. bin .. "/rofi-menus/wallpaper-selector.sh"), {description = "Select wallpaper"})
-hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("sh " .. bin .. "/rofi-menus/theme-selector.sh"), {description = "Select theme"})
 hl.bind("Print", hl.dsp.exec_cmd("sh " .. bin .. "/screenshot.sh"), {description = "Take screenshot GUI"})
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("sh " .. bin .. "/screenshot.sh --full"), {description = "Take fullscreen screenshot"})
-hl.bind(mainMod .. " + P", hl.dsp.exec_cmd([[bash -c '
+hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd([[bash -c '
     FLOAT=$(hyprctl -j activewindow | jq -r ".floating")
     if [ "$FLOAT" = "false" ]; then
     hyprctl dispatch '\''hl.dsp.window.float({ action = "toggle" })'\''
     fi
     hyprctl dispatch '\''hl.dsp.window.pin()'\''
 ']]), {description = "Pin window"})
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("sh " .. bin .. "/rofi-menus/clipboard-manager.sh"), {description = "Open clipboard manager"})
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("rofi -show drun"), {description = "Open application launcher"})
-hl.bind(mainMod .. " + code:60", hl.dsp.exec_cmd("sh " .. bin .. "/rofi-menus/rofimoji.sh"), {description = "Open emoji picker"})
-hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("sh " .. bin .. "/rofi-menus/powermenu.sh"), {description = "Open power menu"})
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("sh " .. bin .. "/screen-lock.sh"), {description = "Lock screen"})
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("sh " .. bin .. "/color-picker.sh"), {description = "Pick color"})
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("sh " .. bin .. "/toggle-bar.sh --toggle --wm hyprland"), {description = "Toggle status bar"})
-hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("swaync-client -t"), {description = "Toggle Sway notification manager"})
-hl.bind(subMod .. " + B", hl.dsp.exec_cmd("sh " .. bin .. "/toggle-bar.sh --next --wm hyprland"), {description = "Switch status bar"})
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(dispatch .. " bluetooth"), {description = "Open bluetooth devices"})
+hl.bind(subMod .. " + B", hl.dsp.exec_cmd("sh " .. bin .. "/rofi-menus/bar-menu.sh"), {description = "Open status bar menu"})
 hl.bind("Caps_Lock", hl.dsp.exec_cmd("pkill -RTMIN+8 waybar"), {description = "Update capslock indicator in waybar", release = true})
 hl.bind(mainMod .. " + SLASH", hl.dsp.exec_cmd("hotkeyhub --hyprland " .. home .. "/.config/hypr/hyprland.lua"), {description = "Hotkeys cheat sheet"})
 
