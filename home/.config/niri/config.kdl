@@ -1,0 +1,445 @@
+// █░█ █▀▀ █░░█ █▀▀▄ ░▀░ █▀▀▄ █▀▀▄ ░▀░ █▀▀▄ █▀▀▀ █▀▀
+// █▀▄ █▀▀ █▄▄█ █▀▀▄ ▀█▀ █░░█ █░░█ ▀█▀ █░░█ █░▀█ ▀▀█
+// ▀░▀ ▀▀▀ ▄▄▄█ ▀▀▀░ ▀▀▀ ▀░░▀ ▀▀▀░ ▀▀▀ ▀░░▀ ▀▀▀▀ ▀▀▀
+// MEOWRCH NIRI — scrollable-tiling compositor config
+// The program was created by DIMFLIX
+// Github: https://github.com/DIMFLIX
+//
+// This config mirrors the meowrch Hyprland setup (home/.config/hypr/):
+//  - same keybinds (mainMod = SUPER, same actions, same helper scripts),
+//  - same visual language (gaps, 3px gradient border, blur, rounding),
+//  - same autostart stack (mewline-qs, swaync, awww, cliphist, hypridle).
+//
+// Colors (border gradient, shadow, overview backdrop) live in theme.kdl —
+// it is rendered by pawlette from theme.kdl.pawlette and reloaded by niri
+// automatically on every file change (no reload action needed).
+//
+// Niri has no `hyprctl`-style runtime API: everything is configured here
+// and hot-reloads on save. Cheat sheet: Super+/ (niri's built-in hotkey
+// overlay replaces hotkeyhub).
+
+// === Pawlette theme (border/gradient/shadow/backdrop colors) ============
+include "theme.kdl"
+
+// === Input (parity: hypr/default/input.lua) =============================
+input {
+    keyboard {
+        xkb {
+            // us,ru + Alt+Shift switch — same as Hyprland kb_layout/kb_options
+            layout "us,ru"
+            options "grp:alt_shift_toggle"
+        }
+
+        numlock
+    }
+
+    touchpad {
+        tap
+        // natural scroll is OFF by default — same as Hyprland
+        // natural_scroll=false; uncomment for macOS-style scrolling
+        // natural-scroll
+        // 3-finger horizontal swipe switches workspaces (niri built-in
+        // gesture, same as the Hyprland touchpad bind)
+    }
+
+    mouse {
+        // Hyprland: force_no_accel=1
+        accel-profile "flat"
+    }
+
+    // Hyprland: follow_mouse=1
+    focus-follows-mouse
+}
+
+// === Workspaces 1..10 (parity: numbered slots in the mewline bar) =======
+// Named workspaces always exist, even when empty, so the bar shows the
+// familiar 10 slots from the very first second of the session.
+workspace "1"
+workspace "2"
+workspace "3"
+workspace "4"
+workspace "5"
+workspace "6"
+workspace "7"
+workspace "8"
+workspace "9"
+workspace "10"
+
+// === Layout (parity: hypr/default/appearance.lua) =======================
+layout {
+    // Hyprland: gaps_in 3 / gaps_out 8 — niri has a single value
+    gaps 8
+
+    // Hyprland dwindle-ish flow: new columns to the right, focused column
+    // stays where it is (scrollable tiling native behavior)
+    center-focused-column "never"
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    default-column-width {
+        proportion 0.5
+    }
+
+    // The colored border comes from theme.kdl (pawlette)
+    focus-ring {
+        off
+    }
+
+    // Hyprland: border_size 3 + gradient 45deg (theme.kdl)
+    border {
+        width 3
+    }
+}
+
+// === Animations (parity: hypr/default/appearance.lua curves) ============
+animations {
+    // windowsIn/windowsOut (speed 6/5, slide) → snappy expo/quad easing
+    window-open {
+        duration-ms 200
+        curve "ease-out-expo"
+    }
+
+    window-close {
+        duration-ms 150
+        curve "ease-out-quad"
+    }
+
+    // workspaces/windowsMove (speed 5, wind bezier) → springs keep the
+    // touchpad workspace swipe buttery
+    workspace-switch {
+        spring damping-ratio=1.0 stiffness=1000 epsilon=0.0001
+    }
+
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=800 epsilon=0.0001
+    }
+
+    window-movement {
+        spring damping-ratio=1.0 stiffness=800 epsilon=0.0001
+    }
+
+    window-resize {
+        spring damping-ratio=1.0 stiffness=800 epsilon=0.0001
+    }
+
+    overview-open-close {
+        spring damping-ratio=1.0 stiffness=800 epsilon=0.0001
+    }
+}
+
+// === Blur (parity: hypr blur size=6 passes=3) ===========================
+blur {
+    passes 3
+    offset 4.0
+    noise 0.02
+    saturation 1.2
+}
+
+// === Miscellaneous ======================================================
+// Flatpaks/apps skip their own decorations (parity: hyprland tiles look)
+prefer-no-csd
+
+// Don't pop the "Important Hotkeys" overlay at startup (bind it to Super+/)
+hotkey-overlay {
+    skip-at-startup
+}
+
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+// Parity: hyprctl setcursor Bibata-Modern-Classic 20
+cursor {
+    xcursor-theme "Bibata-Modern-Classic"
+    xcursor-size 20
+}
+
+overview {
+    zoom 0.25
+    // backdrop-color comes from theme.kdl
+}
+
+// X11 apps run through xwayland-satellite (spawned on demand, no DISPLAY
+// hacks needed). Parity: hyprland xwayland force_zero_scaling=true.
+xwayland-satellite {
+    path "xwayland-satellite"
+}
+
+// === Autostart (parity: hypr/default/autostart.lua) =====================
+// uwsm note: start niri through `uwsm start niri` (or the SDDM session) so
+// the uwsm env.d GPU profile and 60-meowrch.conf are applied — the hyprland
+// session gets the same treatment. Daemons below are spawned directly: the
+// uwsm-launcher.sh wrapper defaults to the Hyprland desktop entry and adds
+// nothing for a plain niri session.
+spawn-sh-at-startup "sh ${XDG_BIN_HOME:-$HOME/bin}/resetxdgportal.sh"
+spawn-sh-at-startup "dbus-update-activation-environment --systemd --all && systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
+spawn-sh-at-startup "sh ${XDG_BIN_HOME:-$HOME/bin}/polkitkdeauth.sh"
+
+spawn-at-startup "swaync"
+spawn-sh-at-startup "hypridle -c $HOME/.config/niri/hypridle.conf"
+spawn-at-startup "awww-daemon"
+spawn-at-startup "udiskie" "--no-automount" "--smart-tray"
+spawn-at-startup "wl-clip-persist" "--clipboard" "regular"
+spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
+spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
+
+spawn-sh-at-startup "sleep 1; sh ${XDG_BIN_HOME:-$HOME/bin}/toggle-bar.sh --start"
+spawn-sh-at-startup "sleep 2; sh ${XDG_BIN_HOME:-$HOME/bin}/set-wallpaper.sh --current"
+
+// === Window rules (parity: hypr/default/windowrules.lua) ================
+// Global 90% opacity, Firefox fully opaque
+window-rule {
+    opacity 0.9
+}
+
+window-rule {
+    match app-id=r#"^(org\.mozilla\.firefox|io\.gitlab\.Librewolf|org\.gnome\.Epiphany|org\.chromium\.Chromium|com\.brave\.Browser)$"#
+    opacity 1.0
+}
+
+// Rounding: match the corner radius CSD apps draw themselves (~12px for
+// Electron/GTK). The clip cuts away their transparent corner pixels — that
+// both removes the gradient "bleed" onto content (niri paints the border
+// gradient behind the whole window surface) and keeps the border arc
+// hugging the content corners. With a bigger radius than the app's own,
+// the border arc drifts off the corner and the gradient shows through the
+// gap. Parity note: hyprland rounding=32 clips content itself, so it could
+// afford 32 — under niri the app's own radius is the limiting value.
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+// Picture-in-Picture floats itself (parity: hypr float + pin rule)
+window-rule {
+    match title=r#"^Picture-in-Picture$"#
+    open-floating true
+}
+
+// Floating utility windows (parity: hypr float rules — niri floats spawn
+// centered by default, no position juggling needed)
+window-rule {
+    match app-id=r#"^vlc$"#
+    match app-id=r#"^blueman-manager$"#
+    match app-id=r#"^org\.kde\.ark$"#
+    match app-id=r#"^yad$"#
+    match app-id=r#"^qt5ct$"#
+    match app-id=r#"^qt6ct$"#
+    match app-id=r#"^com\.saundersd\.pwvucontrol$"#
+    match app-id=r#"^org\.gnome\.Calculator$"#
+    match app-id=r#"^org\.gnome\.Loupe$"#
+    match app-id=r#"^org\.gnome\.FileRoller$"#
+    match app-id=r#"^(?i)hotkeyhub"#
+    match app-id=r#"^satty$"#
+    match app-id=r#"^qalculate-gtk$"#
+    match app-id=r#"^polkit-gnome-authentication-agent-1$"#
+    open-floating true
+}
+
+// Modal dialogs and file pickers (parity: hypr modal float rules)
+window-rule {
+    match title=r#"(?i)^(open|save|authentication|select a|file operation|.*dialog.*)$"#
+    open-floating true
+}
+
+// Portal windows float above everything (parity: hypr portal rules)
+window-rule {
+    match title=r#"^Portal$"#
+    match app-id=r#"^org\.freedesktop\.portal\.Gtk$"#
+    open-floating true
+}
+
+// Hyprland's idle_inhibit rules for browsers/mpv/spotify have no niri
+// equivalent — those apps send Wayland idle-inhibit themselves.
+
+// === Layer rules (parity: hypr layerrule blur for rofi/swaync) ==========
+// NOTE: never blur the quickshell namespace — the convex desktop window is
+// fullscreen-transparent and would blur the whole screen behind it.
+layer-rule {
+    match namespace=r#"^rofi$"#
+    background-effect {
+        blur true
+    }
+}
+
+layer-rule {
+    match namespace=r#"^swaync-(control-center|notification-window)$"#
+    background-effect {
+        blur true
+    }
+}
+
+// === Binds (parity: hypr/default/keybindings.lua) =======================
+// Mod = Super (mainMod). Every script bind below is the same command as the
+// Hyprland one, so muscle memory transfers 1:1.
+binds {
+    // ---- Menu dispatch (mewline-qs widgets ↔ rofi menus) ---------------
+    // One binding per menu for every status bar: while mewline-qs
+    // (quickshell) is running, its widget toggles; otherwise the rofi
+    // menu opens (menu-dispatch.sh). Wi-Fi stays on Mod+Alt: Mod+N is
+    // taken by the notification center. Bar management lives in its own
+    // rofi menu (rofi-menus/bar-menu.sh) on Mod+Shift+B.
+    Mod+A hotkey-overlay-title="Open app launcher" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh launcher"; }
+    Mod+V hotkey-overlay-title="Open clipboard manager" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh clipboard"; }
+    Mod+W hotkey-overlay-title="Select wallpaper" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh wallpaper"; }
+    Mod+T hotkey-overlay-title="Select theme" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh theme"; }
+    Mod+P hotkey-overlay-title="Open power menu" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh power"; }
+    Mod+N hotkey-overlay-title="Toggle notification center" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh notify"; }
+    Mod+D hotkey-overlay-title="Open calendar" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh calendar"; }
+    Mod+M hotkey-overlay-title="Open music" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh music"; }
+    Mod+U hotkey-overlay-title="Open system usage" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh usage"; }
+    Mod+I hotkey-overlay-title="Open dashboard" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh dashboard"; }
+    Mod+O hotkey-overlay-title="Open bar settings" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh settings"; }
+    Mod+Alt+N hotkey-overlay-title="Open wifi networks" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh wifi"; }
+    Mod+Period hotkey-overlay-title="Open emoji picker" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh emoji"; }
+
+    // ---- System binds --------------------------------------------------
+    Mod+Return hotkey-overlay-title="Open terminal" { spawn "kitty"; }
+    Mod+E hotkey-overlay-title="Open file manager" { spawn "nemo"; }
+    Ctrl+Shift+Escape hotkey-overlay-title="Open system monitor" { spawn "kitty" "-e" "btop"; }
+
+    // Screenshots: meowrch scripts (grim + slurp + satty)...
+    Print hotkey-overlay-title="Take screenshot GUI" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/screenshot.sh"; }
+    Mod+Print hotkey-overlay-title="Take fullscreen screenshot" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/screenshot.sh --full"; }
+    // ...plus niri's built-in screenshot UI as a bonus
+    Ctrl+Print hotkey-overlay-title="Niri screenshot" { screenshot; }
+    Alt+Print hotkey-overlay-title="Niri screenshot screen" { screenshot-screen; }
+
+    Mod+L hotkey-overlay-title="Lock screen" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/screen-lock.sh"; }
+    Mod+C hotkey-overlay-title="Pick color" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/color-picker.sh"; }
+    Mod+B hotkey-overlay-title="Open bluetooth devices" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh bluetooth"; }
+    Mod+Shift+B hotkey-overlay-title="Open status bar menu" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/bar-menu.sh"; }
+
+    // Caps lock indicator in waybar (Hyprland binds the release edge —
+    // press/release blocks landed after 26.04, so signal with a tiny delay
+    // and let the LED settle first)
+    Caps_Lock { spawn "sh" "-c" "sleep 0.2; pkill -RTMIN+8 waybar"; }
+
+    // hotkeyhub is Hyprland/sxhkd-only — niri ships its own cheat sheet
+    Mod+Slash hotkey-overlay-title="Hotkeys cheat sheet" { show-hotkey-overlay; }
+
+    // Hyprland SUPER+Escape passthru submap ≈ hand all shortcuts to the
+    // focused app (games, VMs)
+    Mod+Escape hotkey-overlay-title="Disable all keybinds" { toggle-keyboard-shortcuts-inhibit; }
+
+    // ---- System controls -------------------------------------------------
+    // VOLUME (parity: volume.sh binds)
+    XF86AudioRaiseVolume { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --action increase"; }
+    XF86AudioLowerVolume { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --action decrease"; }
+    XF86AudioMute { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --action toggle"; }
+    XF86AudioMicMute { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --action toggle"; }
+
+    // PLAYER
+    XF86AudioPlay { spawn "playerctl" "play-pause"; }
+    XF86AudioPause { spawn "playerctl" "play-pause"; }
+    XF86AudioNext { spawn "playerctl" "next"; }
+    XF86AudioPrev { spawn "playerctl" "previous"; }
+    XF86AudioStop { spawn "playerctl" "stop"; }
+
+    // BRIGHTNESS
+    XF86MonBrightnessUp { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --up"; }
+    XF86MonBrightnessDown { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --down"; }
+
+    // ---- Session ---------------------------------------------------------
+    // Exit shows a confirmation dialog (hypr SUPER+Delete = hard exit)
+    Mod+Delete hotkey-overlay-title="Exit Niri" { quit; }
+    // niri hot-reloads config on save — no reload bind needed
+    // (CTRL+SHIFT+R on Hyprland ≈ just save the file)
+
+    // ---- Windows ----------------------------------------------------------
+    Mod+Q hotkey-overlay-title="Close window" { close-window; }
+    // Hyprland SUPER+K (window.kill) has no niri equivalent — close-window
+    // covers the use case.
+    Mod+Space hotkey-overlay-title="Toggle floating mode" { toggle-window-floating; }
+    Alt+Return hotkey-overlay-title="Toggle fullscreen" { fullscreen-window; }
+
+    // ---- Focus (parity: SUPER+arrows) -------------------------------------
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up { focus-window-or-workspace-up; }
+    Mod+Down { focus-window-or-workspace-down; }
+    Alt+Tab hotkey-overlay-title="Switch to next window" { focus-window-previous; }
+
+    // ---- Workspaces (parity: SUPER+1..0, CTRL+arrows, mouse wheel) --------
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+0 { focus-workspace 10; }
+
+    Mod+Shift+1 { move-window-to-workspace 1; }
+    Mod+Shift+2 { move-window-to-workspace 2; }
+    Mod+Shift+3 { move-window-to-workspace 3; }
+    Mod+Shift+4 { move-window-to-workspace 4; }
+    Mod+Shift+5 { move-window-to-workspace 5; }
+    Mod+Shift+6 { move-window-to-workspace 6; }
+    Mod+Shift+7 { move-window-to-workspace 7; }
+    Mod+Shift+8 { move-window-to-workspace 8; }
+    Mod+Shift+9 { move-window-to-workspace 9; }
+    Mod+Shift+0 { move-window-to-workspace 10; }
+
+    Mod+Ctrl+Right { focus-workspace-down; }
+    Mod+Ctrl+Left { focus-workspace-up; }
+    // Hyprland "first empty workspace" ≈ niri always has workspaces to the
+    // right — focusing past the last one materializes a fresh empty one
+    Mod+Ctrl+Down { focus-workspace-down; }
+    Mod+Ctrl+Up { focus-workspace-up; }
+
+    // Hyprland SUPER+mouse_down/up wheel scrolling
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
+    Mod+WheelScrollRight { focus-column-right; }
+    Mod+WheelScrollLeft { focus-column-left; }
+
+    // ---- Resize (parity: SUPER+SHIFT+arrows resize, repeating) ------------
+    Mod+Shift+Left { set-column-width "-10%"; }
+    Mod+Shift+Right { set-column-width "+10%"; }
+    Mod+Shift+Up { set-window-height "-10%"; }
+    Mod+Shift+Down { set-window-height "+10%"; }
+    // Hyprland SUPER+mouse:273 (resize with mouse) — niri resizes by
+    // keyboard/overview instead; mouse drag moves windows natively.
+
+    // ---- Move window (parity: SUPER+SHIFT+CTRL+arrows) ---------------------
+    Mod+Shift+Ctrl+Left { move-column-left; }
+    Mod+Shift+Ctrl+Right { move-column-right; }
+    Mod+Shift+Ctrl+Up { move-window-up; }
+    Mod+Shift+Ctrl+Down { move-window-down; }
+
+    // ---- Scroll tiling extras (niri superpowers, no Hyprland analog) ------
+    // Squeeze the focused column in/out of its neighbor
+    Mod+Comma { consume-window-into-column; }
+    Mod+BracketLeft { consume-window-into-column; }
+    Mod+BracketRight { expel-window-from-column; }
+
+    // Hyprland SUPER+S (special workspace peek) → niri overview: see every
+    // workspace + window at once, drag windows between them
+    Mod+S hotkey-overlay-title="Show overview" { toggle-overview; }
+    // Hyprland SUPER+ALT+S (move window to special) → send it one workspace
+    // to the right
+    Mod+Alt+S hotkey-overlay-title="Move window to next workspace" { move-window-to-workspace-down; }
+
+    // Column sizing (niri defaults kept for the scroll workflow)
+    Mod+Minus { set-column-width "-10%"; }
+    Mod+Equal { set-column-width "+10%"; }
+    Mod+R { switch-preset-column-width; }
+    Mod+F { maximize-column; }
+    // Scroll-tiling "make this column as wide as it can be": expands the
+    // focused column to fill the view without squeezing its neighbors
+    Mod+Ctrl+F { expand-column-to-available-width; }
+    Mod+Shift+F { fullscreen-window; }
+}
+
+// === Machine-local overrides ============================================
+// Create ~/.config/niri/local.kdl for per-machine tweaks that should not
+// touch the dotfiles repo (env vars, extra binds, dev shell paths, ...):
+//   environment {
+//       MEWLINE_QS_DIR "/path/to/mewline-qs/config/quickshell"
+//   }
+include optional=true "local.kdl"
