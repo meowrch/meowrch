@@ -15,6 +15,15 @@ else
     libDir=/usr/lib
 fi
 
-$libDir/xdg-desktop-portal-hyprland &
+# niri screencasting goes through xdg-desktop-portal-gnome (niri implements
+# the org.gnome.Mutter.ScreenCast backend); Hyprland uses its own portal.
+case "$XDG_CURRENT_DESKTOP" in
+    niri)
+        $libDir/xdg-desktop-portal-gnome &
+        ;;
+    *)
+        $libDir/xdg-desktop-portal-hyprland &
+        ;;
+esac
 sleep 2
 $libDir/xdg-desktop-portal &

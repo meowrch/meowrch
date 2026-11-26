@@ -59,8 +59,11 @@ get_refresh_rate() {
 
 get_cursor_pos() {
     [[ "$SESSION_TYPE" != "wayland" ]] && echo "0,0" && return
-    
-    if command -v hyprctl >/dev/null; then
+
+    # Niri has no cursor-position IPC — awww falls back to screen center
+    if [[ "$XDG_CURRENT_DESKTOP" == "niri" ]]; then
+        echo "center"
+    elif command -v hyprctl >/dev/null; then
         hyprctl cursorpos 2>/dev/null | tr -d ' ' | tr '\n' ',' | sed 's/,$//'
     else
         echo "0,0"

@@ -82,7 +82,7 @@
                 "commands": {
                     "hyprland": {
                         "lock": "hyprlock",
-                        "logout": "hyprctl dispatch exit",
+                        "logout": "sh -c 'if systemctl --user list-units \"wayland-wm@*.service\" --state=active --no-legend 2>/dev/null | grep -q .; then uwsm stop; else hyprctl dispatch exit 2>/dev/null || loginctl terminate-user \"$USER\"; fi'",
                         "suspend": "systemctl suspend",
                         "reboot": "systemctl reboot",
                         "shutdown": "systemctl poweroff"
@@ -90,6 +90,13 @@
                     "bspwm": {
                         "lock": "betterlockscreen --lock dim",
                         "logout": "bspc quit",
+                        "suspend": "systemctl suspend",
+                        "reboot": "systemctl reboot",
+                        "shutdown": "systemctl poweroff"
+                    },
+                    "niri": {
+                        "lock": "sh ~/.local/bin/screen-lock.sh",
+                        "logout": "sh -c 'if systemctl --user list-units \"wayland-wm@*.service\" --state=active --no-legend 2>/dev/null | grep -q .; then uwsm stop; else niri msg action quit --skip-confirmation 2>/dev/null || loginctl terminate-user \"$USER\"; fi'",
                         "suspend": "systemctl suspend",
                         "reboot": "systemctl reboot",
                         "shutdown": "systemctl poweroff"
