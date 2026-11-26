@@ -19,6 +19,7 @@ class DistributionPackages:
     common: List[str] = field(default_factory=list)
     bspwm_packages: List[str] = field(default_factory=list)
     hyprland_packages: List[str] = field(default_factory=list)
+    niri_packages: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -46,6 +47,7 @@ class BuildOptions:
     make_backup: bool
     install_bspwm: bool
     install_hyprland: bool
+    install_niri: bool
     install_grub: bool
     install_sddm: bool
     install_plymouth: bool

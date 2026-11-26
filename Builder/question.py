@@ -135,7 +135,7 @@ class Question:
             QuestionCheckbox(
                 name="install_wm",
                 message="4) Which window manager do you want to install?",
-                choices=["hyprland", "bspwm"],
+                choices=["hyprland", "bspwm", "niri"],
                 default=["bspwm", "hyprland"],
                 carousel=True,
             ),
@@ -195,6 +195,7 @@ class Question:
             make_backup=answers["make_backup"] == "Yes",
             install_bspwm="bspwm" in answers["install_wm"],
             install_hyprland="hyprland" in answers["install_wm"],
+            install_niri="niri" in answers["install_wm"],
             install_grub="grub" in answers["install_boot_components"],
             install_plymouth="plymouth" in answers["install_boot_components"],
             install_sddm="sddm" in answers["install_boot_components"],

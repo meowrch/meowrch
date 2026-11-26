@@ -48,10 +48,30 @@ BASE = Packages(
             "dunst", "xorg-xsetroot", "picom", "maim"
 		],
 		hyprland_packages=[
-			"hyprland", "waybar", "hyprlock", "awww", "wl-clipboard", 
+			"hyprland", "waybar", "hyprlock", "awww", "wl-clipboard",
             "xdg-desktop-portal-hyprland", "qt5-wayland", "qt6-wayland",
 			"xdg-desktop-portal-wlr", "hypridle", "hyprpicker", "wlr-randr",
             "uwsm", "libnewt", "swaync", "wl-clip-persist", "grim", "slurp"
+        ],
+		niri_packages=[
+			##==> Compositor and session (uwsm wraps niri like hyprland)
+			###########################################
+			"niri", "xwayland-satellite", "uwsm", "waybar", "qt5-wayland",
+			"qt6-wayland",
+
+			##==> Portals: gnome backend is required for screencasting,
+			##==> niri implements the org.gnome.Mutter.ScreenCast API
+			###########################################
+			"xdg-desktop-portal-gnome",
+
+			##==> Wallpaper / idle / lock / night light
+			###########################################
+			"awww", "wlr-randr", "hypridle", "swaylock", "gammastep",
+
+			##==> Capture and clipboard (wlroots-protocol based, works as-is)
+			###########################################
+			"grim", "slurp", "wf-recorder", "hyprpicker", "wl-clipboard",
+			"wl-clip-persist", "swaync"
         ]
 	),
 	aur=DistributionPackages(
@@ -64,17 +84,17 @@ BASE = Packages(
             ###########################################
             "visual-studio-code-bin", "nemo-tags", "hotkeyhub-bin",
             "pwvucontrol",
-            
+
             ##==> Customization: Themes, icons and cursors
             ###########################################
             "bibata-cursor-theme-bin", "tela-circle-icon-theme-dracula",
             "pawlette", "firefox-gnome-theme", "tg-config",
-            
+
             ##==> CLI-Tools
             ###########################################
             "cava", "pokemon-colorscripts", "quickshell", "mewline-qs",
             "xdotool",
-            
+
             ##==> Fonts
             ###########################################
             "ttf-meslo-nerd-font-powerlevel10k",
@@ -82,6 +102,11 @@ BASE = Packages(
 		bspwm_packages=["xkb-switch", "betterlockscreen"],
 		hyprland_packages=[
 			"hyprprop", "grimblast-git"
+		],
+		niri_packages=[
+			# swaylock-effects = swaylock fork with blur effects (hyprlock
+			# parity); plain swaylock from repos is the graceful fallback
+			"swaylock-effects"
 		]
 	)
 )

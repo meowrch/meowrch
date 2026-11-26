@@ -170,7 +170,7 @@ class Builder:
                 else:
                     pacman.append(package)
 
-        for wm in ["bspwm", "hyprland"]:
+        for wm in ["bspwm", "hyprland", "niri"]:
             if getattr(self.build_options, f"install_{wm}"):
                 pacman.extend(getattr(BASE.pacman, f"{wm}_packages"))
                 aur.extend(getattr(BASE.aur, f"{wm}_packages"))
