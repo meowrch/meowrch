@@ -174,6 +174,18 @@ class Question:
             answer = inquirer.prompt([question])
             answers.update(answer)
 
+        if "hyprland" in answers["install_wm"]:
+            clear_and_banner()
+            answers.update(inquirer.prompt([
+                QuestionList(
+                    name="install_hyprbars",
+                    message="Build the optional Meowrch Hyprbars plugin (Hyprland 0.57.2 only)?",
+                    choices=["No", "Yes"],
+                    default="No",
+                    carousel=True,
+                ),
+            ]))
+
         Question._choose_custom_packages()
         answers["ff_plugins"] = [
             i.split(" | ")[0] for i in answers["ff_plugins"]
@@ -209,5 +221,6 @@ class Question:
             ff_twp="TWP" in answers["ff_plugins"],
             ff_unpaywall="Unpaywall" in answers["ff_plugins"],
             ff_vot="Voice Over Translation" in answers["ff_plugins"],
-            terminal_shell=terminal_shell
+            terminal_shell=terminal_shell,
+            install_hyprbars=answers.get("install_hyprbars") == "Yes",
         )

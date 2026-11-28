@@ -93,6 +93,8 @@ class Builder:
             PackageManager.install_aur_helper(self.build_options.aur_helper)
 
             self.packages_installation()
+            if self.build_options.install_hyprland and self.build_options.install_hyprbars:
+                self._build_hyprbars()
 
             # Установка GPU-драйверов (NVIDIA/Intel/AMD)
             GpuDriversManager().install(self.build_options)
@@ -153,6 +155,22 @@ class Builder:
         )
 
         logger.success("The installation process of all packages is complete!")
+
+    def _build_hyprbars(self) -> None:
+        helper = Path.home() / ".local/bin/meowrch-hyprbars"
+        logger.info("Building the optional Meowrch Hyprbars plugin...")
+        try:
+            result = subprocess.run(
+                [str(helper), "build"], capture_output=True, text=True, errors="replace"
+            )
+        except OSError as error:
+            logger.warning(f"Optional Hyprbars build skipped: {error}")
+            return
+        if result.returncode != 0:
+            details = result.stderr.strip() or f"exit status {result.returncode}"
+            logger.warning(f"Optional Hyprbars build failed: {details}")
+        else:
+            logger.success(f"Hyprbars staged at {result.stdout.strip()} (not loaded)")
 
     def _collect_selected_packages(self):
         pacman: list[str] = []

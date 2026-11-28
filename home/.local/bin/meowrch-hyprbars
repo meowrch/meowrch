@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Build or explicitly load Meowrch's ABI-pinned Hyprbars, as the desktop user."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = "https://github.com/hyprwm/hyprland-plugins.git"
+SOURCE_COMMIT = "d2427d4d15b36df40468f5a58bbd67cdba19835d"
+HYPRLAND_COMMIT = "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947"
+HYPRLAND_VERSION = "0.57.2"
+ABI = f"{HYPRLAND_COMMIT}_aq_0.16_hu_0.14_hg_0.6_hc_0.1_hlg_0.6"
+PLUGIN_NAME = "hyprbars"
+PLUGIN_VERSION = "1.0-meowrch"
+
+PATCH = r'''diff --git a/hyprbars/barDeco.cpp b/hyprbars/barDeco.cpp
+--- a/hyprbars/barDeco.cpp
++++ b/hyprbars/barDeco.cpp
+@@ -28,8 +28,10 @@
+ #include "globals.hpp"
+ #include "BarPassElement.hpp"
+ 
+ #include <climits>
++#include <format>
++#include <string_view>
+ 
+ using namespace Render::GL;
+ 
+ static CHyprColor configColor(Config::INTEGER color) {
+@@ -190,6 +192,18 @@
+     }
+ }
+ 
++static void spawnForWindow(const std::string& command, const PHLWINDOWREF& m_pWindow) {
++    constexpr std::string_view TOKEN = "{window_id}";
++    auto position = command.find(TOKEN);
++    if (position == std::string::npos)
++        return (void)Config::Supplementary::executor()->spawn(command);
++
++    const auto id = std::format("{:x}", m_pWindow.lock()->metadata().stableID());
++    auto expanded = command;
++    for (; position != std::string::npos; position = expanded.find(TOKEN, position + id.size()))
++        expanded.replace(position, TOKEN.size(), id);
++    Config::Supplementary::executor()->spawn(expanded);
++}
+ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch::SDownEvent> touchEvent) {
+     m_bTouchEv = touchEvent.has_value();
+     if (m_bTouchEv)
+@@ -252,7 +266,7 @@
+ 
+     if (!ON_DOUBLE_CLICK.empty() &&
+         std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow() - m_lastMouseDown).count() < 400 /* Arbitrary delay I found suitable */) {
+-        Config::Supplementary::executor()->spawn(ON_DOUBLE_CLICK);
++        spawnForWindow(ON_DOUBLE_CLICK, m_pWindow);
+         m_bDragPending = false;
+     } else {
+         m_lastMouseDown = Time::steadyNow();
+@@ -300,7 +314,7 @@
+ 
+         if (VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + b.size + barButtonPadding, currentPos.y + b.size)) {
+             // hit on close
+-            Config::Supplementary::executor()->spawn(b.cmd);
++            spawnForWindow(b.cmd, m_pWindow);
+             return true;
+         }
+ 
+diff --git a/hyprbars/main.cpp b/hyprbars/main.cpp
+--- a/hyprbars/main.cpp
++++ b/hyprbars/main.cpp
+@@ -233,7 +233,7 @@
+ 
+     HyprlandAPI::reloadConfig();
+ 
+-    return {"hyprbars", "A plugin to add title bars to windows.", "Vaxry", "1.0"};
++    return {"hyprbars", "A plugin to add title bars to windows.", "Vaxry", "1.0-meowrch"};
+ }
+ 
+ APICALL EXPORT void PLUGIN_EXIT() {
+'''
+
+
+def command(*args, cwd=None, stdin=None, timeout=30):
+    result = subprocess.run(
+        args, cwd=cwd, input=stdin, capture_output=True, text=True, timeout=timeout
+    )
+    if result.returncode:
+        details = "\n".join(s.strip() for s in (result.stdout, result.stderr) if s.strip())
+        raise RuntimeError(f"{' '.join(args)} exited with {result.returncode}: {details}")
+    return result.stdout.strip()
+
+
+def require_abi(info, label):
+    if not isinstance(info, dict):
+        raise RuntimeError(f"invalid {label} Hyprland version response")
+    if info.get("commit") != HYPRLAND_COMMIT or info.get("abiHash") != ABI or info.get("dirty") is not False:
+        raise RuntimeError(
+            f"unsupported {label} Hyprland (commit {info.get('commit')}, "
+            f"ABI {info.get('abiHash')}, dirty={info.get('dirty')}); expected clean {ABI}"
+        )
+
+
+def check_headers():
+    if command("pkg-config", "--modversion", "hyprland") != HYPRLAND_VERSION:
+        raise RuntimeError(f"expected Hyprland {HYPRLAND_VERSION} development headers")
+    prefix = command("pkg-config", "--variable=prefix", "hyprland")
+    header = Path(prefix) / "hyprland/src/version.h"
+    versions = dict(re.findall(r'^#define\s+(\w+)\s+"([^"]+)"', header.read_text(), re.M))
+    # Match __hyprland_api_get_client_hash() in Hyprland's PluginAPI.hpp.
+    abi = versions.get("GIT_COMMIT_HASH", "")
+    for key, name in (
+        ("aq", "AQUAMARINE"), ("hu", "HYPRUTILS"), ("hg", "HYPRGRAPHICS"),
+        ("hc", "HYPRCURSOR"), ("hlg", "HYPRLANG"),
+    ):
+        abi += f"_{key}_{versions.get(name + '_VERSION', '').rsplit('.', 1)[0]}"
+    if abi != ABI or versions.get("GIT_DIRTY") != "clean":
+        raise RuntimeError(f"Hyprland header ABI in {header} does not match {ABI}")
+
+
+def digest(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def manifest_for(artifact):
+    return {
+        "abi": ABI,
+        "hyprland_commit": HYPRLAND_COMMIT,
+        "source_commit": SOURCE_COMMIT,
+        "plugin_version": PLUGIN_VERSION,
+        "artifact": f"{ABI}/hyprbars.so",
+        "sha256": digest(artifact),
+    }
+
+
+def build(cache):
+    require_abi(json.loads(command("Hyprland", "--version-json")), "installed")
+    check_headers()
+    with tempfile.TemporaryDirectory(prefix="meowrch-hyprbars-") as temporary:
+        source = Path(temporary)
+        command("git", "init", "--quiet", cwd=source)
+        command("git", "fetch", "--quiet", "--depth=1", REPO, SOURCE_COMMIT, cwd=source, timeout=120)
+        command("git", "checkout", "--quiet", "--detach", "FETCH_HEAD", cwd=source)
+        if command("git", "rev-parse", "HEAD", cwd=source) != SOURCE_COMMIT:
+            raise RuntimeError("unexpected Hyprland-plugins checkout")
+        command("git", "apply", "-", cwd=source, stdin=PATCH)
+        command("make", "-C", "hyprbars", cwd=source, timeout=600)
+        require_abi(json.loads(command("Hyprland", "--version-json")), "installed")
+        check_headers()
+        built = source / "hyprbars/hyprbars.so"
+        if not built.is_file() or built.stat().st_size == 0:
+            raise RuntimeError("Hyprbars build did not produce a shared object")
+        artifact = cache / ABI / "hyprbars.so"
+        artifact.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".stage-", dir=cache) as staging:
+            staged = Path(staging)
+            manifest = staged / "manifest.json"
+            manifest.write_text(json.dumps(manifest_for(built), indent=2) + "\n")
+            shutil.copyfile(built, staged / "hyprbars.so")
+            (staged / "hyprbars.so").replace(artifact)
+            manifest.replace(cache / "manifest.json")
+    print(artifact)
+
+
+def load(cache, if_present):
+    manifest_path = cache / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except FileNotFoundError:
+        if if_present and not any(cache.glob("*/hyprbars.so")):
+            return
+        raise RuntimeError(f"no Hyprbars manifest at {manifest_path}; run 'meowrch-hyprbars build'") from None
+    if not isinstance(manifest, dict) or manifest.get("abi") != ABI:
+        raise RuntimeError(f"staged Hyprbars ABI does not match {ABI}")
+    artifact = cache / ABI / "hyprbars.so"
+    if not artifact.is_file() or manifest != manifest_for(artifact):
+        raise RuntimeError(f"invalid staged Hyprbars at {artifact}; run 'meowrch-hyprbars build'")
+
+    require_abi(json.loads(command("Hyprland", "--version-json")), "installed")
+    signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if not signature:
+        raise RuntimeError("no Hyprland session (HYPRLAND_INSTANCE_SIGNATURE is unset)")
+    ctl = ("hyprctl", "-i", signature)
+    require_abi(json.loads(command(*ctl, "-j", "version")), "running")
+    plugins = json.loads(command(*ctl, "-j", "plugin", "list"))
+    if not isinstance(plugins, list) or any(not isinstance(plugin, dict) for plugin in plugins):
+        raise RuntimeError("invalid Hyprland plugin list response")
+    hyprbars = [plugin for plugin in plugins if plugin.get("name") == PLUGIN_NAME]
+    if hyprbars:
+        if len(hyprbars) == 1 and hyprbars[0].get("version") == PLUGIN_VERSION:
+            return
+        raise RuntimeError("a different Hyprbars is already loaded; refusing to load a second copy")
+    if any(char.isspace() for char in str(artifact)):
+        raise RuntimeError(f"Hyprland 0.57.2 cannot load plugin paths with whitespace: {artifact}")
+    reply = command(*ctl, "plugin", "load", str(artifact))
+    if reply != "ok":
+        raise RuntimeError(f"Hyprland did not load {artifact}: {reply}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    subcommands = parser.add_subparsers(dest="action", required=True)
+    subcommands.add_parser("build", help="build and stage the pinned plugin without loading it")
+    load_parser = subcommands.add_parser("load", help="load a staged plugin into the current session")
+    load_parser.add_argument("--if-present", action="store_true", help="skip if no plugin is staged")
+    args = parser.parse_args()
+    try:
+        if os.geteuid() == 0:
+            raise RuntimeError("run as your desktop user, without sudo")
+        cache_home = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+        if not cache_home.is_absolute():
+            cache_home = Path.home() / ".cache"  # XDG paths must be absolute
+        cache = cache_home / "meowrch/hyprbars"
+        if args.action == "build":
+            build(cache)
+        else:
+            load(cache, args.if_present)
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(f"meowrch-hyprbars: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
