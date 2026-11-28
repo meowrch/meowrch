@@ -137,6 +137,7 @@ We solved this agonizing problem.
 - **Clipboard** — clipboard history (Super+V)
 - **Network manager** — Wi-Fi and Ethernet (Super+Alt+N)
 - **Bluetooth** — device management (Super+B)
+- **[Hyprland Desktop Mode](docs/hyprland-desktop-mode.md)** — opt-in floating windows, title bars and dock (Super+F11).
 
 > [!NOTE]
 > Yes-yes. **All this is in one utility**. \

@@ -138,6 +138,7 @@ Dual-boot Windows/Linux = ад с Bluetooth.
 - **Clipboard** — история буфера обмена (Super+V)
 - **Network manager** — Wi-Fi и Ethernet (Super+Alt+N)
 - **Bluetooth** — управление устройствами (Super+B)
+- **[Режим рабочего стола Hyprland](docs/hyprland-desktop-mode.md)** — плавающие окна, заголовки и док (Super+F11, включается по желанию).
 
 > [!NOTE]
 > Да-да. **Это всё — в одной утилите**. \
