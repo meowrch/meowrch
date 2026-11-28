@@ -161,7 +161,7 @@ class Builder:
         logger.info("Building the optional Meowrch Hyprbars plugin...")
         try:
             result = subprocess.run(
-                [str(helper), "build"], capture_output=True, text=True, errors="replace"
+                ["sh", str(helper), "build"], capture_output=True, text=True, errors="replace"
             )
         except OSError as error:
             logger.warning(f"Optional Hyprbars build skipped: {error}")

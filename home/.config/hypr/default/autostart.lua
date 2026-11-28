@@ -29,7 +29,7 @@ hl.on("hyprland.start", function()
     
     -- Your custom Mewline/Toggle-bar status bar, the Meowrch system service, and wallpapers
     -- Optional, ABI-matched plugin. If not installed, leave tiling untouched.
-    hl.exec_cmd([[helper="$HOME/.local/bin/meowrch-hyprbars"; if [ -x "$helper" ]; then "$helper" load --if-present; fi]])
+    hl.exec_cmd([[helper="$HOME/.local/bin/meowrch-hyprbars"; if [ -r "$helper" ]; then sh "$helper" load --if-present; fi]])
     hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh --system-mode sh ${XDG_BIN_HOME:-$HOME/bin}/toggle-bar.sh --start]])
     hl.exec_cmd([[systemctl --user start meowrch-hyprland-uwsm.service]])
     hl.exec_cmd([[sh ${XDG_BIN_HOME:-$HOME/bin}/set-wallpaper.sh --current]])
