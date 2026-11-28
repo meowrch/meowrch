@@ -50,6 +50,9 @@ hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("sh " .. bin .. "/screen-lock.sh"), {
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("sh " .. bin .. "/color-picker.sh"), {description = "Pick color"})
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(dispatch .. " bluetooth"), {description = "Open bluetooth devices"})
 hl.bind(subMod .. " + B", hl.dsp.exec_cmd("sh " .. bin .. "/rofi-menus/bar-menu.sh"), {description = "Open status bar menu"})
+if hl.dsp.global then
+    hl.bind(mainMod .. " + F11", hl.dsp.global("mewline:desktop-mode"), {description = "Toggle Mewline Desktop Mode"})
+end
 hl.bind("Caps_Lock", hl.dsp.exec_cmd("pkill -RTMIN+8 waybar"), {description = "Update capslock indicator in waybar", release = true})
 hl.bind(mainMod .. " + SLASH", hl.dsp.exec_cmd("hotkeyhub --hyprland " .. home .. "/.config/hypr/hyprland.lua"), {description = "Hotkeys cheat sheet"})
 
