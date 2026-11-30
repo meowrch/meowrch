@@ -1,0 +1,62 @@
+// █░░█ █▀▀ █░░█ █▀▀▄ ░▀░ █▀▀▄ █▀▀▄ ░▀░ █▀▀▄ █▀▀▀ █▀▀
+// █▀▄ █▀▀ █▄▄█ █▀▀▄ ▀█▀ █░░█ █░░█ ▀█▀ █░░█ █░▀█ ▀▀█
+// ▀░▀ ▀▀▀ ▄▄▄█ ▀▀▀░ ▀▀▀ ▀░░▀ ▀▀▀░ ▀▀▀ ▀░░▀ ▀▀▀▀ ▀▀▀
+
+window-rule {
+    opacity 0.9
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+window-rule {
+    match app-id=r#"^(firefox|org\.mozilla\.firefox|io\.gitlab\.Librewolf|org\.gnome\.Epiphany|org\.chromium\.Chromium|com\.brave\.Browser)$"#
+    opacity 1.0
+}
+
+// Keep restored maximized/fullscreen state from stripping frames and gaps.
+window-rule {
+    open-maximized-to-edges false
+    open-fullscreen false
+}
+
+window-rule {
+    draw-border-with-background false
+    geometry-corner-radius 32
+    clip-to-geometry true
+}
+
+window-rule {
+    match title=r#"^Picture-in-Picture$"#
+    open-floating true
+}
+
+window-rule {
+    match app-id=r#"^vlc$"#
+    match app-id=r#"^blueman-manager$"#
+    match app-id=r#"^org\.kde\.ark$"#
+    match app-id=r#"^yad$"#
+    match app-id=r#"^qt5ct$"#
+    match app-id=r#"^qt6ct$"#
+    match app-id=r#"^com\.saundersd\.pwvucontrol$"#
+    match app-id=r#"^org\.gnome\.Calculator$"#
+    match app-id=r#"^org\.gnome\.Loupe$"#
+    match app-id=r#"^org\.gnome\.FileRoller$"#
+    match app-id=r#"^(?i)hotkeyhub"#
+    match app-id=r#"^satty$"#
+    match app-id=r#"^qalculate-gtk$"#
+    match app-id=r#"^polkit-gnome-authentication-agent-1$"#
+    open-floating true
+}
+
+window-rule {
+    match title=r#"(?i)^(open|save|authentication|select a|file operation|.*dialog.*)$"#
+    open-floating true
+}
+
+window-rule {
+    match title=r#"^Portal$"#
+    match app-id=r#"^org\.freedesktop\.portal\.Gtk$"#
+    open-floating true
+}

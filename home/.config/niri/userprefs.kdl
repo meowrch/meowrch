@@ -1,0 +1,75 @@
+// ██╗░░░██╗░██████╗███████╗██████╗░  ██████╗░██████╗░███████╗███████╗░██████╗
+// ██║░░░██║██╔════╝██╔════╝██╔══██╗  ██╔════╝██╔══██╗██╔════╝██╔════╝██╔══██╗
+// ██║░░░██║╚█████╗░█████╗░░█████╔╝  █████╗░░██║░░██║█████╗░░█████╗░░█████╔╝
+// ██║░░░██║░╚═══██╗██╔══╝░░██╔══██╗  ██╔══╝░░██║░░██║██╔══╝░░██╔══╝░░██╔══██╗
+// ╚██████╔╝██████╔╝███████╗██║░░██║  ███████╗██████╔╝███████╗███████╗██║░░██║
+// ░╚═════╝░╚═════╝░╚══════╝╚═╝░░╚═╝  ╚══════╝╚═════╝░╚══════╝╚══════╝╚═╝░░╚═╝
+// Your personal Niri settings. This file is never edited by meowrch migrations.
+//
+// It is included last, so values here override the defaults in ./default/*.kdl.
+// Scalars merge (gaps, opacity, ...). Binds with the same key override the old one.
+// Window/layer rules are additive: they are appended, not replaced.
+// Sections like `struts`, `preset-column-widths` and input device blocks are
+// NOT merged — redefining them replaces the whole section.
+// Everything is hot-reloaded on save. Docs: https://niri-wm.github.io/niri/Configuration/
+
+// ##==> Environment
+// #######################################
+// environment {
+//     MY_VARIABLE "value"
+// }
+
+
+// ##==> IO
+// #######################################
+// The defaults are in ./default/input.kdl. Override only what you need.
+// input {
+//     keyboard {
+//         xkb {
+//             layout "us"
+//             options "grp:alt_shift_toggle"
+//         }
+//     }
+//     touchpad {
+//         natural-scroll
+//     }
+// }
+
+
+// ##==> Appearance
+// #######################################
+// The defaults are in ./default/appearance.kdl and ./theme.kdl.
+// Colors: edit ./theme.kdl.pawlette, not the generated ./theme.kdl.
+// layout {
+//     gaps 8
+//     border {
+//         width 4
+//     }
+// }
+// blur {
+//     passes 0
+// }
+
+
+// ##==> Hotkeys
+// #######################################
+// The defaults are in ./default/binds.kdl. Same key = override.
+// binds {
+//     Mod+Shift+F { spawn "firefox" "--private-window"; }
+//     Mod+Shift+Q { close-window; }
+// }
+
+
+// ##==> Window rules
+// #######################################
+// The defaults are in ./default/windowrules.kdl. Rules are appended.
+// window-rule {
+//     match app-id="^my-game$"
+//     open-floating true
+// }
+
+
+// ##==> Autostart
+// #######################################
+// The defaults are in ./default/autostart.kdl.
+// spawn-at-startup "my-daemon"
