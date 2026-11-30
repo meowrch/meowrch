@@ -66,7 +66,7 @@ BASE = Packages(
 
 			##==> Wallpaper / idle / lock / night light
 			###########################################
-			"awww", "wlr-randr", "hypridle", "swaylock", "gammastep",
+			"awww", "wlr-randr", "hypridle", "hyprlock", "swaylock", "gammastep",
 
 			##==> Capture and clipboard (wlroots-protocol based, works as-is)
 			###########################################

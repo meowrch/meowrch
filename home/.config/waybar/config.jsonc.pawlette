@@ -215,12 +215,12 @@
         "tooltip": false
     },
     "custom/capslock": {
-   	    "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/kb-layout.sh --caps --plain",
-   	    "return-type": "raw",
-   	   	"format": "| {}",
-   	    "signal": 8,
-   		"interval": 3600
-   	},
+        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/kb-layout.sh --caps --plain",
+        "return-type": "raw",
+        "format": "| {}",
+        "signal": 8,
+        "interval": 2
+    },
     "custom/system-update": {
         "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/system-update.sh --status --unupdated-color \"{{color_yellow}}\" --updated-color \"{{color_green}}\" | cat",
         "return-type": "raw",
