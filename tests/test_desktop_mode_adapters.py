@@ -9,6 +9,7 @@ import unittest
 
 HOME_FILES = Path(__file__).resolve().parents[1] / 'home'
 ADAPTER = HOME_FILES / '.local/bin/meowrch-hyprbars'
+RESOLVER = HOME_FILES / '.local/bin/mewline-qs-dir.sh'
 LOADER = HOME_FILES / '.config/hypr/default/desktop-mode.lua'
 
 
@@ -17,10 +18,14 @@ class DesktopModeAdapters(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix='mewline checkout ')
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
+        self.home = root / 'home'
+        resolver = self.home / '.local/bin/mewline-qs-dir.sh'
+        resolver.parent.mkdir(parents=True)
+        shutil.copyfile(RESOLVER, resolver)
         qs = root / 'config/quickshell'
         qs.mkdir(parents=True)
         self.integration = qs.parent / 'hyprland'
-        self.env = {'PATH': os.defpath, 'HOME': str(root), 'MEWLINE_QS_DIR': str(qs) + '/'}
+        self.env = {'PATH': os.defpath, 'HOME': str(self.home), 'MEWLINE_QS_DIR': str(qs) + '/'}
 
     def invoke(self, *args, **kwargs):
         return subprocess.run(args, env=self.env, capture_output=True, text=True, **kwargs)

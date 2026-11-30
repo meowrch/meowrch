@@ -62,4 +62,3 @@ class BuildOptions:
     ff_unpaywall: bool
     ff_vot: bool
     terminal_shell: TerminalShell
-    install_hyprbars: bool = False

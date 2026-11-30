@@ -1,7 +1,7 @@
 #!/bin/sh
 # Select the same integration as the Lua adapter; never mix a checkout and a package.
-integration=/usr/share/mewline-qs/hyprland
-if [ -n "${MEWLINE_QS_DIR:-}" ]; then integration=$MEWLINE_QS_DIR/../hyprland; fi
+qs_dir=$(sh "$HOME/.local/bin/mewline-qs-dir.sh") || exit 1
+integration=${qs_dir%/}/../hyprland
 helper=$integration/mewline-hyprbars
 if [ -r "$integration/desktop-mode.lua" ] && [ -f "$helper" ] && [ -x "$helper" ]; then
     exec "$helper" "$@"
