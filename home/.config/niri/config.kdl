@@ -278,22 +278,22 @@ binds {
     // ---- Menu dispatch (mewline-qs widgets ↔ rofi menus) ---------------
     // One binding per menu for every status bar: while mewline-qs
     // (quickshell) is running, its widget toggles; otherwise the rofi
-    // menu opens (menu-dispatch.sh). Wi-Fi stays on Mod+Alt: Mod+N is
-    // taken by the notification center. Bar management lives in its own
-    // rofi menu (rofi-menus/bar-menu.sh) on Mod+Shift+B.
-    Mod+A hotkey-overlay-title="Open app launcher" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh launcher"; }
-    Mod+V hotkey-overlay-title="Open clipboard manager" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh clipboard"; }
-    Mod+W hotkey-overlay-title="Select wallpaper" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh wallpaper"; }
-    Mod+T hotkey-overlay-title="Select theme" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh theme"; }
-    Mod+P hotkey-overlay-title="Open power menu" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh power"; }
-    Mod+N hotkey-overlay-title="Toggle notification center" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh notify"; }
-    Mod+D hotkey-overlay-title="Open calendar" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh calendar"; }
-    Mod+M hotkey-overlay-title="Open music" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh music"; }
-    Mod+U hotkey-overlay-title="Open system usage" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh usage"; }
-    Mod+I hotkey-overlay-title="Open dashboard" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh dashboard"; }
-    Mod+O hotkey-overlay-title="Open bar settings" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh settings"; }
-    Mod+Alt+N hotkey-overlay-title="Open wifi networks" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh wifi"; }
-    Mod+Period hotkey-overlay-title="Open emoji picker" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh emoji"; }
+    // menu opens (menu-dispatch.sh). Wi-Fi stays on Mod+Alt+N for
+    // direct access; Mod+N is the notification center.
+    Mod+A hotkey-overlay-title="Open app launcher" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" launcher"; }
+    Mod+V hotkey-overlay-title="Open clipboard manager" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" clipboard"; }
+    Mod+W hotkey-overlay-title="Select wallpaper" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" wallpaper"; }
+    Mod+T hotkey-overlay-title="Select theme" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" theme"; }
+    Mod+X hotkey-overlay-title="Open power menu" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" power"; }
+    Mod+P hotkey-overlay-title="Open control center" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" control-center"; }
+    Mod+N hotkey-overlay-title="Toggle notification center" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" notify"; }
+    Mod+D hotkey-overlay-title="Open calendar" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" calendar"; }
+    Mod+M hotkey-overlay-title="Open music" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" music"; }
+    Mod+U hotkey-overlay-title="Open system usage" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" usage"; }
+    Mod+I hotkey-overlay-title="Open dashboard" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" dashboard"; }
+    Mod+O hotkey-overlay-title="Open bar settings" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" settings"; }
+    Mod+Alt+N hotkey-overlay-title="Open wifi networks" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" wifi"; }
+    Mod+Period hotkey-overlay-title="Open emoji picker" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh\" emoji"; }
 
     // ---- System binds --------------------------------------------------
     Mod+Return hotkey-overlay-title="Open terminal" { spawn "kitty"; }
@@ -309,8 +309,8 @@ binds {
 
     Mod+L hotkey-overlay-title="Lock screen" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/screen-lock.sh"; }
     Mod+C hotkey-overlay-title="Pick color" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/color-picker.sh"; }
-    Mod+B hotkey-overlay-title="Open bluetooth devices" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh bluetooth"; }
-    Mod+Shift+B hotkey-overlay-title="Open status bar menu" { spawn "sh" "-c" "exec ${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/bar-menu.sh"; }
+    Mod+B hotkey-overlay-title="Toggle status bar" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/toggle-bar.sh\" --toggle --wm niri"; }
+    Mod+Shift+B hotkey-overlay-title="Switch to next status bar" { spawn "sh" "-c" "exec bash \"${XDG_BIN_HOME:-$HOME/bin}/toggle-bar.sh\" --next --wm niri"; }
 
     // Caps lock indicator in waybar (Hyprland binds the release edge —
     // press/release blocks landed after 26.04, so signal with a tiny delay

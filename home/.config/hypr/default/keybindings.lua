@@ -13,13 +13,15 @@ local home = os.getenv("HOME")
 
 -- ==> MENU DISPATCH (mewline-qs widget, rofi fallback)
 ------------------------------------------------------------------------------------------------
-local dispatch = "sh " .. bin .. "/menu-dispatch.sh"
+local dispatch = [[bash "${XDG_BIN_HOME:-$HOME/bin}/menu-dispatch.sh"]]
+local bar = [[bash "${XDG_BIN_HOME:-$HOME/bin}/toggle-bar.sh"]]
 
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(dispatch .. " launcher"), {description = "Open app launcher"})
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(dispatch .. " clipboard"), {description = "Open clipboard manager"})
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(dispatch .. " wallpaper"), {description = "Select wallpaper"})
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(dispatch .. " theme"), {description = "Select theme"})
-hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(dispatch .. " power"), {description = "Open power menu"})
+hl.bind(mainMod .. " + X", hl.dsp.exec_cmd(dispatch .. " power"), {description = "Open power menu"})
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(dispatch .. " control-center"), {description = "Open control center"})
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(dispatch .. " notify"), {description = "Toggle notification center"})
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(dispatch .. " calendar"), {description = "Open calendar"})
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(dispatch .. " music"), {description = "Open music"})
@@ -46,8 +48,8 @@ hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd([[bash -c '
 ']]), {description = "Pin window"})
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("sh " .. bin .. "/screen-lock.sh"), {description = "Lock screen"})
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("sh " .. bin .. "/color-picker.sh"), {description = "Pick color"})
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(dispatch .. " bluetooth"), {description = "Open bluetooth devices"})
-hl.bind(subMod .. " + B", hl.dsp.exec_cmd("sh " .. bin .. "/rofi-menus/bar-menu.sh"), {description = "Open status bar menu"})
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(bar .. " --toggle --wm hyprland"), {description = "Toggle status bar"})
+hl.bind(subMod .. " + B", hl.dsp.exec_cmd(bar .. " --next --wm hyprland"), {description = "Switch to next status bar"})
 if hl.dsp.global then
     hl.bind(mainMod .. " + F11", hl.dsp.global("mewline:desktop-mode"), {description = "Toggle Mewline Desktop Mode"})
 end

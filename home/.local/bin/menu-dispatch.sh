@@ -14,26 +14,21 @@
 # toggled through its IPC; otherwise the rofi menu opens instead.
 # Actions without a rofi fallback (mewline-only widgets) exit silently.
 
-# ---------- Configuration ----------
-# MEWLINE_QS_DIR redirects the shell to a dev checkout — same override
-# toggle-bar.sh and the bspwm autostart module use.
-QS_PATH="${MEWLINE_QS_DIR:-/usr/share/mewline-qs/quickshell}"
 BIN="${XDG_BIN_HOME:-$HOME/bin}"
 
-declare -A WIDGET    # mewline-qs widget id (quickshell ipc `widgets toggle`)
-declare -A ROFI_CMD  # command for polybar/waybar sessions
+declare -A WIDGET    # mewline-qs widget id
 
 # Menus available in both worlds
-WIDGET["launcher"]="launcher";          ROFI_CMD["launcher"]="rofi -show drun"
-WIDGET["clipboard"]="clipboard";        ROFI_CMD["clipboard"]="sh $BIN/rofi-menus/clipboard-manager.sh"
-WIDGET["wallpaper"]="wallpaper";        ROFI_CMD["wallpaper"]="sh $BIN/rofi-menus/wallpaper-selector.sh"
-WIDGET["theme"]="pawlette";             ROFI_CMD["theme"]="sh $BIN/rofi-menus/theme-selector.sh"
-WIDGET["power"]="powerMenu";            ROFI_CMD["power"]="sh $BIN/rofi-menus/powermenu.sh"
-WIDGET["notify"]="notificationsCenter"; ROFI_CMD["notify"]="swaync-client -t"
-WIDGET["wifi"]="wifiMenu";              ROFI_CMD["wifi"]="sh $BIN/rofi-menus/network-manager.sh"
-WIDGET["emoji"]="emoji";                ROFI_CMD["emoji"]="sh $BIN/rofi-menus/rofimoji.sh"
-# Bluetooth: blueman / overskride when mewline-qs is not running
-WIDGET["bluetooth"]="bluetoothMenu";    ROFI_CMD["bluetooth"]="command -v blueman-manager >/dev/null 2>&1 && exec blueman-manager; command -v overskride >/dev/null 2>&1 && exec overskride; true"
+WIDGET["launcher"]="launcher"
+WIDGET["clipboard"]="clipboard"
+WIDGET["wallpaper"]="wallpaper"
+WIDGET["theme"]="pawlette"
+WIDGET["power"]="powerMenu"
+WIDGET["control-center"]="controlCenter"
+WIDGET["notify"]="notificationsCenter"
+WIDGET["wifi"]="wifiMenu"
+WIDGET["emoji"]="emoji"
+WIDGET["bluetooth"]="bluetoothMenu"
 
 # Mewline-only widgets (nothing to open without mewline-qs)
 WIDGET["calendar"]="calendar"
@@ -47,14 +42,13 @@ ACTION="${1:-}"
 
 if [[ -z "$ACTION" ]]; then
     echo "Usage: $0 <action>"
-    echo "Actions: launcher clipboard wallpaper theme power notify wifi bluetooth calendar music usage dashboard settings emoji"
+    echo "Actions: launcher clipboard wallpaper theme power control-center notify wifi bluetooth calendar music usage dashboard settings emoji"
     exit 1
 fi
 
 widget="${WIDGET[$ACTION]:-}"
-rofi_cmd="${ROFI_CMD[$ACTION]:-}"
 
-if [[ -z "$widget" ]] && [[ -z "$rofi_cmd" ]]; then
+if [[ -z "$widget" ]]; then
     echo "Unknown action: $ACTION"
     exit 1
 fi
@@ -68,8 +62,34 @@ if [[ -n "$widget" ]] && pgrep -x quickshell >/dev/null 2>&1; then
     fi
 fi
 
-if [[ -n "$rofi_cmd" ]]; then
-    exec sh -c "$rofi_cmd"
+# In the Rofi control center, reuse the Wi-Fi and Bluetooth fallback routes.
+if [[ "$ACTION" == control-center ]]; then
+    choice=$(printf '%s\n' Wi-Fi Bluetooth Sound | rofi -dmenu -p "Control center" -no-custom) || exit 0
+    case "$choice" in
+        Wi-Fi) ACTION=wifi ;;
+        Bluetooth) ACTION=bluetooth ;;
+        Sound) ACTION=sound ;;
+        *) exit 0 ;;
+    esac
 fi
+
+case "$ACTION" in
+    launcher) exec rofi -show drun ;;
+    clipboard) exec bash "$BIN/rofi-menus/clipboard-manager.sh" ;;
+    wallpaper) exec bash "$BIN/rofi-menus/wallpaper-selector.sh" ;;
+    theme) exec bash "$BIN/rofi-menus/theme-selector.sh" ;;
+    power) exec bash "$BIN/rofi-menus/powermenu.sh" ;;
+    notify) exec swaync-client -t ;;
+    wifi) exec bash "$BIN/rofi-menus/network-manager.sh" ;;
+    emoji) exec bash "$BIN/rofi-menus/rofimoji.sh" ;;
+    bluetooth)
+        if command -v blueman-manager >/dev/null 2>&1; then exec blueman-manager; fi
+        if command -v overskride >/dev/null 2>&1; then exec overskride; fi
+        ;;
+    sound)
+        if command -v pwvucontrol >/dev/null 2>&1; then exec pwvucontrol; fi
+        if command -v pavucontrol >/dev/null 2>&1; then exec pavucontrol; fi
+        ;;
+esac
 
 exit 0
