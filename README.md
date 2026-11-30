@@ -136,7 +136,7 @@ We solved this agonizing problem.
 - **Emoji picker** — emoji selection (Super+.)
 - **Clipboard** — clipboard history (Super+V)
 - **Network manager** — Wi-Fi and Ethernet (Super+Alt+N)
-- **Bluetooth** — device management (Super+B)
+- **Control center** — Wi-Fi, Bluetooth, and sound controls (Super+P; Rofi fallback on Polybar and Waybar)
 - **[Hyprland Desktop Mode](docs/hyprland-desktop-mode.md)** — opt-in floating windows, title bars and dock (Super+F11).
 
 > [!NOTE]
@@ -256,6 +256,10 @@ In addition to the standard Arch Linux installation, the Meowrch community maint
 | Change wallpaper      | Super + W      | Rofi with preview. One button — new desktop look.                                                   |
 | Change theme          | Super + T      | New theme in 2 seconds. Without editing configs.                                                    |
 | Emoji                 | Super + .      | Like in Windows 11, but faster.                                                                     |
+| Power menu            | Super + X       | Lock, log out, suspend, reboot, or shut down. |
+| Control center        | Super + P       | Open Wi-Fi, Bluetooth, or sound controls. |
+| Toggle status bar     | Super + B       | Hide or show the current bar. |
+| Next status bar       | Super + Shift + B | Switch to the next bar directly. |
 | Disable hotkeys       | Super + Escape | Can help when using virtual machines on Meowrch with configurations that also work through hotkeys. |
 
 

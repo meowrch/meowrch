@@ -13,16 +13,11 @@
 declare -A BAR_CMD
 declare -A BAR_PROCESS
 
-# quickshell (mewline-qs) — same shell on all WMs, runs read-only from
-# the AUR package path (no copy in ~/.config). MEWLINE_QS_DIR redirects
-# it to a dev checkout (same override the bspwm autostart module uses).
-# On bspwm the autostart module (~/.config/bspwm/default/quickshell.sh,
-# sourced from bspwmrc) tags the shell windows — its healing loop
-# re-tags after every restart, so a plain relaunch here is safe.
-QS_PATH="quickshell -p \"${MEWLINE_QS_DIR:-/usr/share/mewline-qs/quickshell}\""
+# Use the same shell as the Hyprland integration and bspwm autostart.
+QS_DIR=$(sh "$HOME/.local/bin/mewline-qs-dir.sh") || exit 1
 
 # hyprland / niri / bspwm
-BAR_CMD["quickshell"]="$QS_PATH"
+BAR_CMD["quickshell"]="quickshell"
 BAR_PROCESS["quickshell"]="quickshell"
 
 BAR_CMD["waybar"]="${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s waybar"
@@ -101,6 +96,11 @@ is_bar_installed() {
     local bar_name="$1"
     local cmd="${BAR_CMD[$bar_name]}"
     [[ -z "$cmd" ]] && return 1
+    case "$bar_name" in
+        quickshell) [[ -r "$QS_DIR/shell.qml" ]] && command -v quickshell >/dev/null; return $? ;;
+        waybar) command -v waybar >/dev/null || return 1 ;;
+        polybar) command -v polybar >/dev/null || return 1 ;;
+    esac
 
     local exe
     exe=$(echo "$cmd" | awk '{print $1}')
@@ -120,7 +120,11 @@ launch_bar() {
         exit 1
     fi
 
-    nohup sh -c "$cmd" >/dev/null 2>&1 &
+    if [[ "$bar_name" == quickshell ]]; then
+        nohup quickshell -p "$QS_DIR" >/dev/null 2>&1 &
+    else
+        nohup sh -c "$cmd" >/dev/null 2>&1 &
+    fi
     disown
 }
 
@@ -238,20 +242,26 @@ case "$ACTION" in
 "next")
     current_bar=$(get_current_bar)
     next_bar=$(get_next_bar "$current_bar")
-    echo "Switching from $current_bar to $next_bar"
-
-    stop_bar "$current_bar"
-    echo "$next_bar" > "$FLAG_FILE"
-
     if ! is_bar_installed "$next_bar"; then
         echo "Error: next bar '$next_bar' is not installed or command not found." >&2
         exit 1
     fi
+
+    echo "Switching from $current_bar to $next_bar"
+    was_running=false
+    if pgrep -x "${BAR_PROCESS[$current_bar]:-$current_bar}" >/dev/null; then
+        was_running=true
+    fi
+    stop_bar "$current_bar"
     if ! ensure_bar_running "$next_bar"; then
         echo "Error: failed to start '$next_bar'." >&2
+        if $was_running && ensure_bar_running "$current_bar" && [[ "$WM" == "bspwm" ]] && needs_top_padding "$current_bar"; then
+            bspc config -m focused top_padding 31 2>/dev/null
+        fi
         exit 1
     fi
-    if [[ "$WM" == "bspwm" ]]; then
+    echo "$next_bar" > "$FLAG_FILE"
+    if [[ "$WM" == "bspwm" ]] && needs_top_padding "$next_bar"; then
         bspc config -m focused top_padding 31 2>/dev/null
     fi
     ;;

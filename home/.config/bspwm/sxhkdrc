@@ -34,17 +34,20 @@ super + shift + y
 ##==> MENU DISPATCH (mewline-qs widgets ↔ rofi menus)
 # One binding per menu for every status bar: while mewline-qs (quickshell)
 # is running, its widget toggles; otherwise the rofi menu opens
-# (menu-dispatch.sh). Wi-Fi stays on Super+Alt: Super+N is taken by the
-# notification center. Bar management lives in its own rofi menu
-# (rofi-menus/bar-menu.sh) on Super+Shift+B.
+# (menu-dispatch.sh). Wi-Fi stays on Super+Alt+N for direct access;
+# Super+N is the notification center.
 ##############################################################################################
 # Description: Open wifi networks module (straight to the network list)
 super + alt + n
-    sh $XDG_BIN_HOME/menu-dispatch.sh wifi
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" wifi
 
 # Description: Open power menu
+super + x
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" power
+
+# Description: Open control center
 super + p
-    sh $XDG_BIN_HOME/menu-dispatch.sh power
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" control-center
 ##############################################################################################
 
 
@@ -60,11 +63,11 @@ super + e
 
 # Description: Select wallpaper
 super + w
-    sh $XDG_BIN_HOME/menu-dispatch.sh wallpaper
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" wallpaper
 
 # Description: Select theme
 super + t
-    sh $XDG_BIN_HOME/menu-dispatch.sh theme
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" theme
 
 # Description: Pin window
 super + shift + space
@@ -86,35 +89,35 @@ super + shift + space
 
 # Description: Open clipboard manager
 super + v
-    sh $XDG_BIN_HOME/menu-dispatch.sh clipboard
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" clipboard
 
 # Description: Open application launcher
 super + a
-    sh $XDG_BIN_HOME/menu-dispatch.sh launcher
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" launcher
 
 # Description: Toggle notification center
 super + n
-    sh $XDG_BIN_HOME/menu-dispatch.sh notify
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" notify
 
 # Description: Open calendar
 super + d
-    sh $XDG_BIN_HOME/menu-dispatch.sh calendar
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" calendar
 
 # Description: Open music module
 super + m
-    sh $XDG_BIN_HOME/menu-dispatch.sh music
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" music
 
 # Description: Open system usage module
 super + u
-    sh $XDG_BIN_HOME/menu-dispatch.sh usage
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" usage
 
 # Description: Open dashboard / system info module
 super + i
-    sh $XDG_BIN_HOME/menu-dispatch.sh dashboard
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" dashboard
 
 # Description: Open mewline settings
 super + o
-    sh $XDG_BIN_HOME/menu-dispatch.sh settings
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" settings
 
 # Description: Lock screen
 super + l
@@ -124,17 +127,17 @@ super + l
 super + c
     sh $XDG_BIN_HOME/color-picker.sh
 
-# Description: Open bluetooth devices
+# Description: Toggle status bar
 super + b
-    sh $XDG_BIN_HOME/menu-dispatch.sh bluetooth
+    bash "$XDG_BIN_HOME/toggle-bar.sh" --toggle --wm bspwm
 
-# Description: Open status bar menu
-super + shift + b 
-	sh $XDG_BIN_HOME/rofi-menus/bar-menu.sh
+# Description: Switch to next status bar
+super + shift + b
+    bash "$XDG_BIN_HOME/toggle-bar.sh" --next --wm bspwm
 
 # Description: Open emoji picker
 super + period
-    sh $XDG_BIN_HOME/menu-dispatch.sh emoji
+    bash "$XDG_BIN_HOME/menu-dispatch.sh" emoji
 
 # Description: Open system monitor
 ctrl + shift + Escape 
