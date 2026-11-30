@@ -1,0 +1,18 @@
+// ▒█░░░ █▀▀█ █░░█ █▀▀▄ █▀▀ █░░█
+// ▒█░░░ █▄▄█ █░░█ █░░█ █░░ █▀▀█
+// ▒█▄▄█ ▀░░▀ ░▀▀▀ ▀░░▀ ▀▀▀ ▀░░▀
+
+spawn-sh-at-startup "sh ${XDG_BIN_HOME:-$HOME/bin}/resetxdgportal.sh"
+spawn-sh-at-startup "dbus-update-activation-environment --systemd --all && systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
+spawn-sh-at-startup "sh ${XDG_BIN_HOME:-$HOME/bin}/polkitkdeauth.sh"
+
+spawn-at-startup "swaync"
+spawn-sh-at-startup "hypridle -c $HOME/.config/niri/hypridle.conf"
+spawn-at-startup "awww-daemon"
+spawn-at-startup "udiskie" "--no-automount" "--smart-tray"
+spawn-at-startup "wl-clip-persist" "--clipboard" "regular"
+spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
+spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
+
+spawn-sh-at-startup "sleep 1; sh ${XDG_BIN_HOME:-$HOME/bin}/toggle-bar.sh --start"
+spawn-sh-at-startup "sleep 2; sh ${XDG_BIN_HOME:-$HOME/bin}/set-wallpaper.sh --current"

@@ -1,0 +1,24 @@
+// ░▀░ █▀▀▄ █▀▀█ █░░█ ▀▀█▀▀
+// ▀█▀ █░░█ █░░█ █░░█ ░░█░░
+// ▀▀▀ ▀░░▀ █▀▀▀ ░▀▀▀ ░░▀░░
+
+input {
+    keyboard {
+        xkb {
+            layout "us,ru"
+            options "grp:alt_shift_toggle"
+        }
+
+        numlock
+    }
+
+    touchpad {
+        tap
+    }
+
+    mouse {
+        accel-profile "flat"
+    }
+
+    focus-follows-mouse
+}

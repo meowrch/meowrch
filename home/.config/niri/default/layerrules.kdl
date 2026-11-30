@@ -1,0 +1,12 @@
+// █░░█ █▀▀ █░░█ █▀▀▄ ░▀░ █▀▀▄ █▀▀▄ ░▀░ █▀▀▄ █▀▀▀ █▀▀
+// █▄▄█ █░░█ █▄▄█ █░░█ ▀█▀ █░░█ █░░█ ▀█▀ █░░█ █░▀█ ▀▀█
+// ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀░ ▀▀▀ ▀░░▀ ▀▀▀░ ▀▀▀ ▀░░▀ ▀▀▀▀ ▀▀▀
+// Keep notification popups unblurred: their layer extends beyond the content.
+// Never blur the quickshell namespace — it is fullscreen-transparent.
+
+layer-rule {
+    match namespace=r#"^swaync-control-center$"#
+    background-effect {
+        blur true
+    }
+}
