@@ -1,8 +1,8 @@
 # Hyprland Desktop Mode (experimental)
 
-**On Meowrch 4.2**, answer **Yes** to **Build the optional Meowrch Hyprbars plugin** when installing Hyprland. The default is **No**. The installer asks the helper shipped by `mewline-qs` to build as your desktop user; it does not load a plugin into the current session. At the next Hyprland login, Meowrch loads the staged plugin if its ABI matches. You still start in tiling mode.
+**On Meowrch 4.2**, selecting Hyprland also builds Hyprbars as your desktop user. The installer does not load a plugin into the current session. At the next Hyprland login, Meowrch loads the staged plugin if its ABI matches. You still start in tiling mode.
 
-Meowrch only supplies two adapters. By default they use `desktop-mode.lua` and `mewline-hyprbars` from `/usr/share/mewline-qs/hyprland/`. If an older Mewline package lacks these files, startup skips the integration. An explicit build reports what is missing; the optional failure does not abort installation or trigger a system upgrade.
+Meowrch uses the controller and build helper from the installed `mewline-qs` package. If the package does not yet ship them, the installer builds from a pinned Mewline QS checkout under `${XDG_DATA_HOME:-$HOME/.local/share}/meowrch/mewline-qs`. The bar and controller use that checkout together until the package ships the integration. A failed build is reported without aborting installation or changing system package versions.
 
 For a development build, set `MEWLINE_QS_DIR` to the **absolute path to `mewline-qs/config/quickshell`** in the environment that launches the installer, Hyprland and Mewline. The adapters use the sibling `config/hyprland` directory instead of mixing packaged and checkout versions. Exporting the variable in a terminal affects commands there, not an already running Hyprland session.
 
@@ -15,9 +15,9 @@ For a development build, set `MEWLINE_QS_DIR` to the **absolute path to `mewline
 - Click an icon in the bottom dock to focus or restore its window, even on another workspace. Maximize keeps the dock visible; fullscreen does not.
 - Switching back restores minimized windows and retiles windows the mode made floating. It does not reconstruct the original split tree. Pinned, grouped, special-workspace and true fullscreen windows are not converted.
 
-## Building again or opting out
+## Rebuilding or disabling the plugin
 
-The helper is pinned to the tested **Hyprland 0.57.2 ABI**. To opt in after installation, run `~/.local/bin/meowrch-hyprbars build`, then log in again (or run `~/.local/bin/meowrch-hyprbars load` if no Hyprbars is loaded yet). You need Python, Lua headers, matching Hyprland headers, Git, a C++ compiler, Make and pkg-config. Do not load stock Hyprbars alongside this build.
+The helper is pinned to the tested **Hyprland 0.57.2 ABI**. To rebuild after installation, run `~/.local/bin/meowrch-hyprbars build`, then log in again (or run `~/.local/bin/meowrch-hyprbars load` if no Hyprbars is loaded yet). You need Python, Lua headers, matching Hyprland headers, Git, a C++ compiler, Make and pkg-config. Do not load stock Hyprbars alongside this build.
 
 A staged `1.0-meowrch` plugin on the matching ABI still supports basic Desktop Mode. With `1.1-mewline`, releasing a title bar at the left or right edge snaps the window to half width; the top edge maximizes it. For stable-ID or edge snapping patch changes, **rebuild with the new helper and log in again**, even on the same Hyprland version. After an ABI-changing Hyprland update, wait for a compatible helper rather than force-loading an old `.so`.
 

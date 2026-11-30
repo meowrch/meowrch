@@ -9,6 +9,7 @@ from managers.apps_manager import AppsManager
 from managers.chaotic_aur_manager import ChaoticAurManager
 from managers.gpu_drivers_manager import GpuDriversManager
 from managers.filesystem_manager import FileSystemManager
+from managers.mewline_manager import MewlineManager
 from managers.package_manager import PackageManager
 from managers.post_install_manager import PostInstallation
 from packages import BASE, CUSTOM
@@ -93,7 +94,7 @@ class Builder:
             PackageManager.install_aur_helper(self.build_options.aur_helper)
 
             self.packages_installation()
-            if self.build_options.install_hyprland and self.build_options.install_hyprbars:
+            if self.build_options.install_hyprland:
                 self._build_hyprbars()
 
             # Установка GPU-драйверов (NVIDIA/Intel/AMD)
@@ -157,20 +158,13 @@ class Builder:
         logger.success("The installation process of all packages is complete!")
 
     def _build_hyprbars(self) -> None:
-        helper = Path.home() / ".local/bin/meowrch-hyprbars"
-        logger.info("Building the optional Meowrch Hyprbars plugin...")
+        logger.info("Building Hyprbars for the Hyprland session...")
         try:
-            result = subprocess.run(
-                ["sh", str(helper), "build"], capture_output=True, text=True, errors="replace"
-            )
-        except OSError as error:
-            logger.warning(f"Optional Hyprbars build skipped: {error}")
-            return
-        if result.returncode != 0:
-            details = result.stderr.strip() or f"exit status {result.returncode}"
-            logger.warning(f"Optional Hyprbars build failed: {details}")
+            artifact = MewlineManager.build_hyprbars()
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            logger.warning(f"Hyprbars build failed; Hyprland will still work without Desktop Mode: {error}")
         else:
-            logger.success(f"Hyprbars staged at {result.stdout.strip()} (not loaded)")
+            logger.success(f"Hyprbars staged at {artifact} (not loaded)")
 
     def _collect_selected_packages(self):
         pacman: list[str] = []
