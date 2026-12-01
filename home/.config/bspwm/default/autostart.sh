@@ -51,4 +51,8 @@ esac
 
 sh ${XDG_BIN_HOME:-$HOME/bin}/toggle-bar.sh --start --wm bspwm &
 sh ${XDG_BIN_HOME:-$HOME/bin}/polkitkdeauth.sh & # authentication dialogue for GUI apps
+# Restores whatever was last chosen — photo, video, Wallpaper Engine scene or
+# shader. meowrch-wallpaper picks the X11 backend itself (feh, xwinwrap+mpv,
+# linux-wallpaperengine or neowall); video is the only one that needs an
+# extra package on X11: xwinwrap-git.
 sh ${XDG_BIN_HOME:-$HOME/bin}/set-wallpaper.sh --current & # set current wallpaper

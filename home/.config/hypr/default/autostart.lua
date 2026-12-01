@@ -19,7 +19,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s ${XDG_BIN_HOME:-$HOME/bin}/polkitkdeauth.sh]])
     hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s swaync]])
     hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s hypridle]])
-    hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s awww-daemon]])
+    -- awww-daemon is started by set-wallpaper.sh only when a photo is applied:
+    -- starting it unconditionally flashed its cached image before the real
+    -- wallpaper was drawn.
     hl.exec_cmd([[${XDG_BIN_HOME:-$HOME/bin}/uwsm-launcher.sh -t service -s s udiskie --no-automount --smart-tray]])
     
     -- Clipboard managers (Cliphist)

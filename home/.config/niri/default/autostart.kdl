@@ -8,11 +8,15 @@ spawn-sh-at-startup "sh ${XDG_BIN_HOME:-$HOME/bin}/polkitkdeauth.sh"
 
 spawn-at-startup "swaync"
 spawn-sh-at-startup "hypridle -c $HOME/.config/niri/hypridle.conf"
-spawn-at-startup "awww-daemon"
+// awww-daemon is NOT started here: the manager starts it only when a photo
+// is applied, and starting it unconditionally flashed the last cached image
+// before the real wallpaper took over.
 spawn-at-startup "udiskie" "--no-automount" "--smart-tray"
 spawn-at-startup "wl-clip-persist" "--clipboard" "regular"
 spawn-sh-at-startup "wl-paste --type text --watch cliphist store"
 spawn-sh-at-startup "wl-paste --type image --watch cliphist store"
 
 spawn-sh-at-startup "sleep 1; sh ${XDG_BIN_HOME:-$HOME/bin}/toggle-bar.sh --start"
-spawn-sh-at-startup "sleep 2; sh ${XDG_BIN_HOME:-$HOME/bin}/set-wallpaper.sh --current"
+// The remembered wallpaper is applied as early as possible: no delay, so the
+// compositor default is replaced before anything else is drawn.
+spawn-sh-at-startup "sh ${XDG_BIN_HOME:-$HOME/bin}/set-wallpaper.sh --current"
