@@ -66,7 +66,9 @@ BASE = Packages(
 
 			##==> Wallpaper / idle / lock / night light
 			###########################################
-			"awww", "wlr-randr", "hypridle", "hyprlock", "swaylock", "gammastep",
+			# hyprlock is the themed locker (same config as Hyprland);
+			# screen-lock.sh falls back to swaylock only if it is installed.
+			"awww", "wlr-randr", "hypridle", "hyprlock", "gammastep",
 
 			##==> Capture and clipboard (wlroots-protocol based, works as-is)
 			###########################################
@@ -103,11 +105,7 @@ BASE = Packages(
 		hyprland_packages=[
 			"hyprprop", "grimblast-git"
 		],
-		niri_packages=[
-			# swaylock-effects = swaylock fork with blur effects (hyprlock
-			# parity); plain swaylock from repos is the graceful fallback
-			"swaylock-effects"
-		]
+		niri_packages=[]
 	)
 )
 
