@@ -131,6 +131,15 @@ CUSTOM = {
 		"mangohud": PackageInfo("Displays metrics in running games"),
         "portproton": PackageInfo("Launcher for Windows games with good optimization", recommended=True, aur=True)
 	},
+    "wallpapers": {
+        # Extras for meowrch-wallpaper. Photos work without any of them;
+        # each package enables one more source in the wallpaper picker.
+        "mpv": PackageInfo("Video playback engine used by mpvpaper and xwinwrap", recommended=True),
+        "mpvpaper": PackageInfo("Video wallpapers on Wayland (the default video backend)", aur=True, recommended=True),
+        "linux-wallpaperengine-git": PackageInfo("Plays Wallpaper Engine scenes from Steam workshop", aur=True, recommended=True),
+        "neowall-bin": PackageInfo("GLSL shader wallpapers for Wayland and X11", aur=True),
+        "xwinwrap-git": PackageInfo("Runs a video as the X11 background (bspwm fallback)", aur=True)
+	},
     "entertainment": {
         "yandex-music": PackageInfo("Personal recommendations, selections for any occasion and new music", aur=True, recommended=True),
         "spotify": PackageInfo("A proprietary music streaming service", aur=True, recommended=True)

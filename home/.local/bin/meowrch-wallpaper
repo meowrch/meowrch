@@ -1,0 +1,792 @@
+#!/usr/bin/env bash
+
+# ┏━━━┳━━┳━┓┏━┳━━━┳┓╋╋┏━━┳━┓┏━┓
+# ┗┓┏┓┣┫┣┫┃┗┛┃┃┏━━┫┃╋╋┗┫┣┻┓┗┛┏┛
+# ╋┃┃┃┃┃┃┃┏┓┏┓┃┗━━┫┃╋╋╋┃┃╋┗┓┏┛
+# ╋┃┃┃┃┃┃┃┃┃┃┃┃┏━━┫┃╋┏┓┃┃╋┏┛┗┓
+# ┏┛┗┛┣┫┣┫┃┃┃┃┃┃╋╋┃┗━┛┣┫┣┳┛┏┓┗┓
+# ┗━━━┻━━┻┛┗┛┗┻┛╋╋┗━━━┻━━┻━┛┗━┛
+# The program was created by DIMFLIX
+# Github: https://github.com/DIMFLIX
+
+# Wallpaper manager for Meowrch. It does not render anything itself: images
+# go through awww/feh, videos through mpvpaper/xwinwrap, Wallpaper Engine
+# scenes through linux-wallpaperengine and GLSL shaders through neowall.
+# Its own job is to keep exactly one of them alive, remember what is active
+# and keep a still frame around for the lockscreen and themed menus.
+
+set -o pipefail
+shopt -s nullglob
+
+SELF_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=wallpaper/common.sh
+source "$SELF_DIR/wallpaper/common.sh"
+# shellcheck source=wallpaper/scan.sh
+source "$SELF_DIR/wallpaper/scan.sh"
+# shellcheck source=wallpaper/poster.sh
+source "$SELF_DIR/wallpaper/poster.sh"
+# shellcheck source=wallpaper/backends/image.sh
+source "$SELF_DIR/wallpaper/backends/image.sh"
+# shellcheck source=wallpaper/backends/video.sh
+source "$SELF_DIR/wallpaper/backends/video.sh"
+# shellcheck source=wallpaper/backends/engine.sh
+source "$SELF_DIR/wallpaper/backends/engine.sh"
+# shellcheck source=wallpaper/backends/shader.sh
+source "$SELF_DIR/wallpaper/backends/shader.sh"
+
+wp_config_load
+wp_script="meowrch-wallpaper"
+
+usage() {
+    cat <<EOF
+Usage: $wp_script <command> [options]
+
+Commands:
+  apply <path|id>         Apply a wallpaper and remember it
+  restore                 Re-apply the remembered wallpaper
+  current                 Show the active wallpaper
+  status                  Alias for current
+  list                    List wallpapers of one kind
+  random                  Apply a random wallpaper
+  stop                    Freeze live wallpapers into their still frame
+  poster                  Regenerate the still frame of the active wallpaper
+  doctor                  Report session, compositor and backend availability
+
+Options:
+  --kind <image|video|engine|shader>   Restrict list/random, or force apply
+  --outputs <a,b,c>                    Apply only on these outputs
+  --json                               Machine-readable output
+  --dry-run                            Print the commands instead of running them
+
+Environment overrides live in ~/.config/meowrch/wallpaper.conf
+EOF
+}
+
+json_out=0
+dry_run=0
+with_thumbs=0
+kind=""
+outputs=""
+source_arg=""
+
+escape_json() {
+    jq -Rn --arg s "$1" '$s'
+}
+
+print_dry_plan() {
+    local plan="$1"
+    if ((json_out)); then
+        plan="$plan" jq -n 'env.plan | fromjson'
+    else
+        printf '%s' "$plan" | jq -r '.[] | .argv | @sh' | sed 's/^/would run: /'
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Kinds and backends
+# ---------------------------------------------------------------------------
+
+plan_for() {
+    local target_kind="$1" source="$2" session="$3" selected_outputs="$4"
+    case "$target_kind" in
+        image)
+            wp_backend_image_plan "$source" "$session"
+            ;;
+        video)
+            wp_backend_video_plan "$source" "$session" "$selected_outputs"
+            ;;
+        engine)
+            wp_backend_engine_plan "$source" "$session" "$selected_outputs"
+            ;;
+        shader)
+            wp_backend_shader_plan "$source" "$session"
+            ;;
+        *)
+            wp_err "unsupported wallpaper kind: $target_kind"
+            return 1
+            ;;
+    esac
+}
+
+# ---------------------------------------------------------------------------
+# Applying
+# ---------------------------------------------------------------------------
+
+# Fill the transition variables the image backend expects from the QS
+# settings, when the shell has stored them.
+load_image_options() {
+    local prefs="$WP_CACHE_HOME/quickshell/settings_prefs.json"
+    WP_RESIZE="crop"
+    WP_CROP_GRAVITY="center"
+    WP_TRANSITION="none"
+    WP_TRANSITION_POS=""
+    WP_TRANSITION_STEP=""
+    WP_TRANSITION_ANGLE=""
+    WP_TRANSITION_FPS=""
+
+    [[ -r "$prefs" ]] || return 0
+    local value
+    value=$(jq -r '.wpResizeMode // empty' "$prefs" 2>/dev/null)
+    [[ -n "$value" ]] && WP_RESIZE="$value"
+    value=$(jq -r '.wpCropGravity // empty' "$prefs" 2>/dev/null)
+    [[ -n "$value" ]] && WP_CROP_GRAVITY="$value"
+    value=$(jq -r '.wpTransitionType // empty' "$prefs" 2>/dev/null)
+    [[ -n "$value" ]] && WP_TRANSITION="$value"
+    value=$(jq -r '.wpTransitionPos // empty' "$prefs" 2>/dev/null)
+    [[ -n "$value" ]] && WP_TRANSITION_POS="$value"
+    value=$(jq -r '.wpTransitionStep // empty' "$prefs" 2>/dev/null)
+    [[ -n "$value" ]] && WP_TRANSITION_STEP="$value"
+    value=$(jq -r '.wpTransitionAngle // empty' "$prefs" 2>/dev/null)
+    [[ -n "$value" ]] && WP_TRANSITION_ANGLE="$value"
+
+    if [[ "$(jq -r '.wpEnableTransitions // true' "$prefs" 2>/dev/null)" == "false" ]]; then
+        WP_TRANSITION="none"
+    fi
+}
+
+refresh_wall_link() {
+    local target="$1"
+    [[ -n "$target" && -e "$target" ]] || return 1
+    mkdir -p "$WP_WALL_DIR" 2>/dev/null || return 1
+    rm -f "$WP_CURRENT_LINK"
+    ln -sfn "$(wp_realpath "$target")" "$WP_CURRENT_LINK"
+}
+
+resolve_source() {
+    local target_kind="$1" source="$2"
+    case "$target_kind" in
+        engine) wp_resolve_engine_source "$source" ;;
+        shader) wp_resolve_shader_source "$source" ;;
+        *)      printf '%s\n' "$source" ;;
+    esac
+}
+
+apply_wallpaper() {
+    local target_kind="$1" source="$2" selected_outputs="$3"
+    local session kind_checked backend plan poster
+
+    session=$(wp_session)
+
+    if ! wp_kind_valid "$target_kind"; then
+        wp_err "unknown wallpaper kind '$target_kind'"
+        return 2
+    fi
+
+    source=$(resolve_source "$target_kind" "$source")
+
+    case "$target_kind" in
+        image)
+            [[ -f "$source" ]] || { wp_err "file not found: $source"; return 2; }
+            ;;
+        video)
+            [[ -f "$source" ]] || { wp_err "file not found: $source"; return 2; }
+            ;;
+        engine)
+            # linux-wallpaperengine also accepts a bare workshop id, so a
+            # missing local directory is only fatal on the preview path.
+            if [[ -e "$source" ]]; then
+                # Assets and presets have no "type": the engine rejects them
+                # with "Project type missing" and shows nothing, which looks
+                # exactly like a broken wallpaper. Say so instead.
+                if ! wp_engine_is_playable "$source"; then
+                    wp_err "'$source' is not a playable Wallpaper Engine project"
+                    wp_err "assets and colour presets have no type field; pick a scene or a video wallpaper"
+                    return 2
+                fi
+            else
+                wp_warn "Wallpaper Engine project '$source' not found locally; passing it to the engine as-is"
+            fi
+            ;;
+        shader)
+            [[ -e "$source" ]] || { wp_err "shader not found: $source"; return 2; }
+            ;;
+    esac
+
+    kind_checked=$(wp_detect_kind "$source" 2>/dev/null || true)
+    if [[ "$target_kind" == "image" || "$target_kind" == "video" ]]; then
+        if [[ "$kind_checked" != "$target_kind" ]]; then
+            wp_err "'$source' does not look like a $target_kind wallpaper"
+            return 2
+        fi
+    fi
+
+    if ! "wp_backend_${target_kind}_available" "$session"; then
+        wp_err "no $target_kind backend installed for $session"
+        wp_hint_for_kind "$target_kind" "$session"
+        return 3
+    fi
+
+    load_image_options
+    plan=$(plan_for "$target_kind" "$source" "$session" "$selected_outputs") || return 3
+
+    if ((dry_run)); then
+        if ((json_out)); then
+            jq -n --arg kind "$target_kind" --arg source "$source" \
+                --arg session "$session" --argjson plan "$plan" \
+                '{kind:$kind, source:$source, session:$session, dryRun:true, commands:$plan}'
+        else
+            print_dry_plan "$plan"
+        fi
+        return 0
+    fi
+
+    wp_lock || return 1
+
+    # Live renderers draw their own surfaces; keep exactly one owner.
+    #
+    # Every live renderer is stopped, including one of the same kind: starting
+    # a second mpvpaper or linux-wallpaperengine does not replace the first,
+    # it only overwrites the pid file and leaves the old process drawing the
+    # background forever. Shaders are the exception — neowall is a singleton
+    # that is switched by reload, and `neowall kill` here would defeat that.
+    if [[ "$target_kind" != "image" ]]; then
+        wp_stop_awww_daemon
+    fi
+    wp_stop_backend video
+    wp_stop_backend engine
+    if [[ "$target_kind" != "shader" ]]; then
+        wp_stop_backend shader
+    fi
+    # Clear anything an older manager left behind without a pid record.
+    wp_sweep_orphans video
+    wp_sweep_orphans engine
+
+    if [[ "$target_kind" == "image" ]]; then
+        if ! wp_backend_image_prepare "$session"; then
+            wp_err "awww-daemon did not become ready"
+            wp_unlock
+            return 4
+        fi
+    fi
+
+    # A running neowall cannot be started twice; the switch happens through a
+    # reload of the managed config it already uses. When that succeeds the
+    # spawn entry from the plan is skipped entirely.
+    local plan_executed=1
+    if [[ "$target_kind" == "shader" ]] && wp_backend_shader_takeover "$source"; then
+        plan_executed=0
+    fi
+
+    if ((plan_executed)); then
+        local plan_mode plan_argv
+        # A plan can hold several spawns: X11 video starts one xwinwrap per
+        # output. Recording only the last pid left every earlier monitor's
+        # process unstoppable, so all of them are collected under
+        # "<backend>.<n>.pid" and the plain file names the first one.
+        local spawn_index=0
+        while IFS=$'\t' read -r plan_mode plan_argv; do
+            [[ -n "$plan_mode" ]] || continue
+            local -a argv=()
+            while IFS= read -r arg; do
+                argv+=("$arg")
+            done < <(printf '%s' "$plan_argv" | jq -r '.[]')
+            wp_log info "apply $target_kind ($plan_mode): ${argv[*]}"
+            if [[ "$plan_mode" == "run" ]]; then
+                if ! "${argv[@]}"; then
+                    wp_err "backend command failed: ${argv[0]}"
+                    wp_unlock
+                    return 4
+                fi
+            else
+                spawn_index=$((spawn_index + 1))
+                local record
+                if ((spawn_index == 1)); then
+                    record="$target_kind.pid"
+                else
+                    record="$target_kind.$spawn_index.pid"
+                fi
+                local spawned
+                spawned=$(wp_spawn "$WP_PID_DIR/$record" "${argv[@]}")
+                wp_pid_record "$record" "$spawned"
+            fi
+        done < <(printf '%s' "$plan" | jq -r '.[] | [.mode, (.argv | tojson)] | @tsv')
+    fi
+
+    # neowall daemonizes and manages its own pid; give it a moment before the
+    # poster render asks it for a shader compile.
+    if [[ "$target_kind" == "shader" ]]; then
+        local waited=0
+        while ((waited < 20)); do
+            wp_have neowall && neowall ping >/dev/null 2>&1 && break
+            sleep 0.1
+            waited=$((waited + 1))
+        done
+    fi
+
+    poster=$(wp_make_poster "$target_kind" "$source") || {
+        wp_warn "could not render a still frame for $target_kind; .current.wall keeps the previous image"
+        poster=""
+    }
+
+    if [[ -z "$poster" ]]; then
+        # Keep the previous still frame so the lockscreen keeps working.
+        if [[ -L "$WP_CURRENT_LINK" ]]; then
+            poster=$(readlink -f "$WP_CURRENT_LINK" 2>/dev/null || true)
+        fi
+    fi
+
+    if [[ -n "$poster" ]]; then
+        refresh_wall_link "$poster" || wp_warn "could not update $WP_CURRENT_LINK"
+        wp_pawlette_hook "$poster"
+    fi
+
+    wp_state_write "$(jq -n \
+        --arg version "1" \
+        --arg kind "$target_kind" \
+        --arg source "$source" \
+        --arg backend "$target_kind" \
+        --arg outputs "$selected_outputs" \
+        --arg poster "$poster" \
+        --arg session "$session" \
+        --arg updated "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+        '{version: ($version | tonumber), kind: $kind, source: $source,
+          backend: $backend, outputs: ($outputs | split(",") | map(select(. != ""))),
+          poster: $poster, session: $session, updated_at: $updated}')"
+
+    wp_unlock
+
+    if ((json_out)); then
+        jq -n --arg kind "$target_kind" --arg source "$source" --arg poster "$poster" \
+            '{ok:true, kind:$kind, source:$source, poster:$poster}'
+    else
+        printf 'Applied %s wallpaper: %s\n' "$target_kind" "$source"
+    fi
+    return 0
+}
+
+wp_hint_for_kind() {
+    local target_kind="$1" session="$2"
+    case "$target_kind:$session" in
+        video:wayland)  wp_err "install it with: yay -S mpvpaper" ;;
+        # mpvpaper is a Wayland-only client; on X11 the video plays inside an
+        # xwinwrap window, so that is the package to name.
+        video:x11)      wp_err "install it with: yay -S xwinwrap-git (mpv itself comes from pacman)" ;;
+        engine:*)       wp_err "install it with: yay -S linux-wallpaperengine-git" ;;
+        shader:*)       wp_err "install it with: yay -S neowall-bin" ;;
+        image:wayland)  wp_err "install it with: sudo pacman -S awww" ;;
+        image:x11)      wp_err "install it with: sudo pacman -S feh" ;;
+        *)              wp_err "run '$wp_script doctor' to see what is available" ;;
+    esac
+}
+
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
+
+cmd_apply() {
+    local source="$1" target_kind="$kind"
+
+    if [[ -z "$source" ]]; then
+        wp_err "apply needs a path or a wallpaper id"
+        return 2
+    fi
+    if [[ -z "$target_kind" ]]; then
+        target_kind=$(wp_detect_kind "$source")
+        if [[ "$target_kind" == "unknown" ]]; then
+            wp_err "cannot tell what kind of wallpaper '$source' is; pass --kind"
+            return 2
+        fi
+    fi
+    apply_wallpaper "$target_kind" "$source" "$outputs"
+}
+
+cmd_restore() {
+    local saved_kind saved_source saved_outputs
+    saved_kind=$(wp_state_get kind)
+    saved_source=$(wp_state_get source)
+    saved_outputs=$(wp_state_get outputs | jq -r 'join(",")' 2>/dev/null || true)
+
+    # `stop` keeps the source but clears the kind: the user asked for the
+    # renderer to go away, so restoring must bring the same wallpaper back
+    # instead of failing on an empty kind.
+    if [[ -z "$saved_kind" && -n "$saved_source" ]]; then
+        saved_kind=$(wp_detect_kind "$saved_source")
+    fi
+
+    if [[ -n "$saved_kind" && "$saved_kind" != "unknown" && -n "$saved_source" ]]; then
+        apply_wallpaper "$saved_kind" "$saved_source" "$saved_outputs"
+        return $?
+    fi
+
+    # No state yet (fresh install or an XDG_STATE_HOME wipe): fall back to the
+    # wallpaper the old scripts left behind, then to a random image.
+    local fallback=""
+    if [[ -L "$WP_CURRENT_LINK" ]]; then
+        fallback=$(readlink -f "$WP_CURRENT_LINK" 2>/dev/null || true)
+    fi
+    if [[ -z "$fallback" || ! -f "$fallback" ]]; then
+        fallback=$(wp_random_path image || true)
+    fi
+    if [[ -z "$fallback" ]]; then
+        wp_err "no remembered wallpaper and no images in ${WALLPAPER_IMAGE_DIRS[*]}"
+        return 2
+    fi
+    apply_wallpaper image "$fallback" ""
+}
+
+cmd_current() {
+    if [[ ! -s "$WP_STATE_FILE" ]]; then
+        if ((json_out)); then
+            printf '{"kind":"","source":"","poster":""}\n'
+        else
+            printf 'No wallpaper has been applied by the manager yet.\n'
+        fi
+        return 1
+    fi
+
+    if ((json_out)); then
+        jq '.' "$WP_STATE_FILE"
+    else
+        jq -r '"kind:   \(.kind)\nsource: \(.source)\nposter: \(.poster)\noutputs: \(.outputs | join(","))\nupdated: \(.updated_at)"' "$WP_STATE_FILE"
+    fi
+}
+
+cmd_stop() {
+    local state_kind state_source poster
+    state_kind=$(wp_state_get kind)
+    state_source=$(wp_state_get source)
+
+    wp_lock || return 1
+    wp_stop_all_live
+
+    # Stopping a live wallpaper leaves a usable background rather than a
+    # black hole: the still frame the manager already keeps for the lockscreen
+    # becomes the wallpaper, and the remembered source stays intact so
+    # `restore` brings the live version back.
+    poster=""
+    if [[ -n "$state_kind" && "$state_kind" != "image" && -n "$state_source" ]]; then
+        poster=$(wp_make_poster "$state_kind" "$state_source" 2>/dev/null || true)
+        if [[ -n "$poster" && -f "$poster" ]] && wp_backend_image_available "$(wp_session)"; then
+            if wp_backend_image_prepare "$(wp_session)" && wp_have awww; then
+                awww img "$poster" --transition-type fade >/dev/null 2>&1 || true
+            elif wp_have feh; then
+                feh --no-fehbg --bg-fill "$poster" >/dev/null 2>&1 || true
+            fi
+            refresh_wall_link "$poster" >/dev/null 2>&1 || true
+        fi
+    fi
+
+    wp_unlock
+
+    if ((json_out)); then
+        jq -n --arg poster "$poster" --arg stopped "$state_source" \
+            '{ok:true, stopped: $stopped, frozenTo: $poster}'
+    else
+        printf 'Live wallpaper renderers stopped.\n'
+        [[ -n "$poster" ]] && printf 'The still frame now shows: %s\n' "$poster"
+    fi
+    return 0
+}
+
+# One kind's entries as "kind<TAB>path<TAB>thumb" rows. Thumbnails are only
+# hashed and warmed when they were asked for: hashing runs realpath+md5sum per
+# file, and the plain list (used for the tab counts) has no use for it.
+list_entries_with_thumbs() {
+    local target_kind="$1" warm="$2"
+    local tmp
+    tmp=$(mktemp "$WP_STATE_DIR/entries.XXXXXX") || return 1
+
+    if [[ "$warm" != "1" ]]; then
+        while IFS= read -r source_arg; do
+            [[ -n "$source_arg" ]] || continue
+            printf '%s\t%s\t\n' "$target_kind" "$source_arg" >>"$tmp"
+        done < <(wp_scan_kind "$target_kind")
+        cat "$tmp"
+        rm -f "$tmp"
+        return 0
+    fi
+
+    while IFS= read -r source_arg; do
+        [[ -n "$source_arg" ]] || continue
+        printf '%s\t%s\t%s\n' \
+            "$target_kind" \
+            "$source_arg" \
+            "$WP_THUMB_DIR/$target_kind/$(wp_hash_path "$source_arg").png" >>"$tmp"
+    done < <(wp_scan_kind "$target_kind")
+
+    if [[ -s "$tmp" ]]; then
+        local jobs="${MEOWRCH_WALLPAPER_THUMB_JOBS:-4}"
+        xargs -r -d '\n' -P "$jobs" -I{} bash -c '
+            source "$1/wallpaper/common.sh"
+            source "$1/wallpaper/scan.sh"
+            source "$1/wallpaper/poster.sh"
+            IFS=$'"'"'\t'"'"' read -r kind path expected <<<"$2"
+            [[ -s "$expected" ]] && exit 0
+            mkdir -p "${expected%/*}" || exit 0
+            tmp="$expected.tmp.$$.png"
+            if wp_generate_thumbnail "$kind" "$path" "$tmp" 2>/dev/null; then
+                mv -f "$tmp" "$expected"
+            else
+                rm -f "$tmp"
+            fi
+        ' _ "$SELF_DIR" {} 2>/dev/null <"$tmp"
+    fi
+
+    [[ -s "$tmp" ]] || { rm -f "$tmp"; return 1; }
+    cat "$tmp"
+    rm -f "$tmp"
+}
+
+# Drop cached thumbnails whose source is gone. Called with the kind and the
+# list of thumbs that are still valid, so an unmounted drive cannot wipe the
+# cache: an empty entry list skips pruning entirely.
+prune_kind_thumbs() {
+    local target_kind="$1" keep_file="$2"
+    local dir="$WP_THUMB_DIR/$target_kind"
+    [[ -d "$dir" && -s "$keep_file" ]] || return 0
+    local thumb
+    while IFS= read -r -d '' thumb; do
+        grep -qxF "$thumb" "$keep_file" || rm -f "$thumb"
+    done < <(find "$dir" -maxdepth 1 -name '*.png' -print0 2>/dev/null)
+}
+
+cmd_list() {
+    local list_kinds=()
+    local k
+    if [[ -n "$kind" ]]; then
+        list_kinds=("$kind")
+    else
+        while IFS= read -r k; do
+            [[ -n "$k" ]] && list_kinds+=("$k")
+        done < <(wp_available_kinds)
+    fi
+
+    if ((json_out)); then
+        local tmpdir row_kind row_path row_thumb title row_id
+        tmpdir=$(mktemp -d "$WP_STATE_DIR/list.XXXXXX") || return 1
+
+        for k in "${list_kinds[@]}"; do
+            list_entries_with_thumbs "$k" "$with_thumbs" >>"$tmpdir/rows" || true
+        done
+
+        if [[ -s "$tmpdir/rows" ]]; then
+            # One jq pass builds the whole array, and the title/id are computed
+            # inline. Both used to be command substitutions, which forks a
+            # subshell per entry (~3 ms each — most of a large folder's cost).
+            while IFS=$'\t' read -r row_kind row_path row_thumb; do
+                case "$row_kind" in
+                    engine)
+                        # The project title lives in project.json, so this one
+                        # needs to read a file. Engines are few, unlike photos.
+                        title=$(wp_entry_title "$row_kind" "$row_path")
+                        row_id="${row_path##*/}"
+                        ;;
+                    shader)
+                        title="${row_path##*/}"
+                        title="${title%.glsl}"
+                        title="${title%.neowall}"
+                        row_id="$row_path"
+                        ;;
+                    *)
+                        title="${row_path##*/}"
+                        row_id="$row_path"
+                        ;;
+                esac
+                [[ -s "$row_thumb" ]] || row_thumb=""
+                printf '%s\t%s\t%s\t%s\t%s\n' \
+                    "$row_kind" "$row_id" "$title" "$row_path" "$row_thumb" >>"$tmpdir/entries"
+            done <"$tmpdir/rows"
+
+            if ((with_thumbs)); then
+                for k in "${list_kinds[@]}"; do
+                    awk -F'\t' -v k="$k" '$1 == k {print $3}' "$tmpdir/rows" >"$tmpdir/keep"
+                    prune_kind_thumbs "$k" "$tmpdir/keep"
+                done
+            fi
+
+            jq -Rn '
+                [inputs | split("\t")
+                    | {kind: .[0], id: .[1], title: .[2], path: .[3], thumb: .[4]}]
+                | sort_by(.title | ascii_downcase)' <"$tmpdir/entries"
+        else
+            printf '[]\n'
+        fi
+        rm -rf "$tmpdir"
+    else
+        for k in "${list_kinds[@]}"; do
+            while IFS= read -r source_arg; do
+                [[ -n "$source_arg" ]] || continue
+                printf '%-7s %s\n' "$k" "$source_arg"
+            done < <(wp_scan_kind "$k")
+        done
+    fi
+}
+
+cmd_random() {
+    local random_kind="$kind"
+    if [[ -z "$random_kind" ]]; then
+        random_kind=$(wp_state_get kind)
+        wp_kind_valid "$random_kind" || random_kind="image"
+    fi
+
+    local picked
+    picked=$(wp_random_path "$random_kind") || {
+        wp_err "no $random_kind wallpapers found"
+        return 2
+    }
+    apply_wallpaper "$random_kind" "$picked" "$outputs"
+}
+
+cmd_poster() {
+    local state_kind state_source
+    state_kind=$(wp_state_get kind)
+    state_source=$(wp_state_get source)
+    [[ -n "$state_kind" && -n "$state_source" ]] || {
+        wp_err "nothing to render: apply a wallpaper first"
+        return 2
+    }
+
+    local poster
+    poster=$(wp_make_poster "$state_kind" "$state_source") || {
+        wp_err "failed to render a still frame for $state_kind"
+        return 3
+    }
+    refresh_wall_link "$poster" || wp_warn "could not update $WP_CURRENT_LINK"
+    wp_state_set poster "$poster"
+
+    if ((json_out)); then
+        jq -n --arg poster "$poster" '{ok:true, poster:$poster}'
+    else
+        printf '%s\n' "$poster"
+    fi
+}
+
+backend_available_json() {
+    local session="$1" name="$2" binary="$3" available="false"
+    if "wp_backend_${name}_available" "$session"; then
+        available="true"
+    fi
+    jq -cn --arg name "$name" --arg binary "$binary" --argjson available "$available" \
+        '{name:$name, binary:$binary, available:$available}'
+}
+
+cmd_doctor() {
+    local session desktop compositor
+    session=$(wp_session)
+    desktop=$(wp_desktop)
+
+    compositor="unknown"
+    case "$desktop" in
+        *hyprland*) compositor="hyprland" ;;
+        *niri*)     compositor="niri" ;;
+        *bspwm*)    compositor="bspwm" ;;
+        *)          [[ -n "${NIRI_SOCKET:-}" ]] && compositor="niri" ;;
+    esac
+
+    local output_list
+    output_list=$(wp_outputs | jq -Rsc 'split("\n") | map(select(. != ""))')
+
+    local backends
+    backends=$(jq -sc '.' < <(
+        backend_available_json "$session" image awww
+        backend_available_json "$session" video mpvpaper
+        backend_available_json "$session" engine linux-wallpaperengine
+        backend_available_json "$session" shader neowall
+    ))
+
+    local kinds
+    kinds=$(wp_available_kinds | jq -Rsc 'split("\n") | map(select(. != ""))')
+
+    if ((json_out)); then
+        jq -n --arg session "$session" --arg desktop "$desktop" --arg compositor "$compositor" \
+            --argjson outputs "$output_list" --argjson backends "$backends" --argjson kinds "$kinds" \
+            '{session:$session, desktop:$desktop, compositor:$compositor,
+              outputs:$outputs, kinds:$kinds, backends:$backends}'
+    else
+        printf 'session:    %s\n' "$session"
+        printf 'desktop:    %s\n' "${desktop:-unknown}"
+        printf 'compositor: %s\n' "$compositor"
+        printf 'outputs:    %s\n' "$(printf '%s' "$output_list" | jq -r 'join(", ")')"
+        printf 'kinds:      %s\n' "$(printf '%s' "$kinds" | jq -r 'join(", ")')"
+        printf 'backends:\n'
+        printf '%s' "$backends" | jq -r '.[] | "  \(.name): \(if .available then "yes" else "no" end) (\(.binary))"'
+        printf 'state:      %s\n' "$WP_STATE_FILE"
+        printf 'config:     %s\n' "$WP_CONFIG_FILE"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Argument parsing
+# ---------------------------------------------------------------------------
+
+command=""
+while (($#)); do
+    case "$1" in
+        --)
+            # Everything after -- is a positional argument, even if it starts
+            # with a dash (wallpaper file names may).
+            shift
+            if [[ -z "$command" && $# -gt 0 ]]; then
+                command="$1"
+                shift
+            fi
+            if [[ -z "$source_arg" && $# -gt 0 ]]; then
+                source_arg="$1"
+                shift
+            fi
+            continue
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --json)    json_out=1 ;;
+        --dry-run) dry_run=1 ;;
+        --with-thumbs) with_thumbs=1 ;;
+        --kind)
+            kind="${2:-}"
+            shift
+            ;;
+        --kind=*)
+            kind="${1#*=}"
+            ;;
+        --outputs)
+            outputs="${2:-}"
+            shift
+            ;;
+        --outputs=*)
+            outputs="${1#*=}"
+            ;;
+        -*)
+            wp_err "unknown option: $1"
+            exit 2
+            ;;
+        *)
+            if [[ -z "$command" ]]; then
+                command="$1"
+            else
+                source_arg="$1"
+            fi
+            ;;
+    esac
+    shift
+done
+
+if [[ -z "$command" ]]; then
+    usage
+    exit 2
+fi
+
+if [[ -n "$kind" ]] && ! wp_kind_valid "$kind"; then
+    wp_err "--kind must be one of: ${WP_KINDS[*]}"
+    exit 2
+fi
+
+# Tests and the QML shell run the manager without a compositor on purpose.
+wp_init || exit 1
+
+case "$command" in
+    apply)   cmd_apply "$source_arg" ;;
+    restore) cmd_restore ;;
+    current|status) cmd_current ;;
+    list)    cmd_list ;;
+    random)  cmd_random ;;
+    stop)    cmd_stop ;;
+    poster)  cmd_poster ;;
+    doctor)  cmd_doctor ;;
+    *)
+        wp_err "unknown command: $command"
+        usage >&2
+        exit 2
+        ;;
+esac

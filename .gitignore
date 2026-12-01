@@ -546,3 +546,6 @@ backup/
 # Allow lib directories in AUR packages
 !aur-packages/*/usr/lib/
 !aur-packages/*/usr/lib/**
+
+# ZCode session artifacts (plans, scratch files)
+.zcode/
