@@ -23,7 +23,6 @@ ROFI_THEME="${XDG_CONFIG_HOME:-$HOME/.config}/rofi/selecting.rasi"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/mewline/thumbs"
 RANDOM_ICON="${DATA_HOME}/meowrch/assets/random.png"
-STOP_ICON="${DATA_HOME}/meowrch/assets/dynamic-theme-off-logo.png"
 
 KIND_LABELS=(photos videos "Wallpaper Engine" shaders)
 KIND_KEYS=(image video engine shader)
@@ -217,9 +216,9 @@ choose_source() {
         fi
     done
 
-    # Random and Stop only make sense next to real entries.
+    # Random sits after the sources; picking a photo from a tab is the natural
+    # way to leave a live wallpaper, so there is no "stop" entry here.
     entries+="Random wallpaper\x00icon\x1f$RANDOM_ICON\n"
-    entries+="Stop live wallpaper\x00icon\x1f$STOP_ICON\n"
 
     local selection
     selection=$(printf '%b' "$entries" | rofi -dmenu -i -p "Wallpaper" -theme "$ROFI_THEME")
@@ -230,9 +229,6 @@ choose_source() {
     case "$selection" in
         "Random wallpaper")
             printf 'random\n'
-            ;;
-        "Stop live wallpaper")
-            printf 'stop\n'
             ;;
         *)
             for kind in "${KIND_KEYS[@]}"; do
@@ -313,9 +309,6 @@ main() {
     case "$choice" in
         random)
             exec "$MANAGER" random
-            ;;
-        stop)
-            exec "$MANAGER" stop
             ;;
         *)
             wallpaper_menu "$choice"
