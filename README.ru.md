@@ -133,7 +133,7 @@ Dual-boot Windows/Linux = ад с Bluetooth.
 - **Compact mode** — информация об активном окне и играющей музыке
 - **Information menu** — календарь и история уведомлений (Super+D)
 - **App launcher** — запуск приложений (Super+A)
-- **Wallpapers** — смена обоев с превью (Super+W)
+- **Wallpapers** — фото, видео, обои Wallpaper Engine и GLSL-шейдеры с превью (Super+W), см. [менеджер обоев](docs/wallpaper-manager.md)
 - **Emoji picker** — выбор эмодзи (Super+.)
 - **Clipboard** — история буфера обмена (Super+V)
 - **Network manager** — Wi-Fi и Ethernet (Super+Alt+N)

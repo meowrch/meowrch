@@ -132,7 +132,7 @@ We solved this agonizing problem.
 - **Compact mode** — information about active window and playing music
 - **Information menu** — calendar and notification history (Super+D)
 - **App launcher** — application launcher (Super+A)
-- **Wallpapers** — wallpaper change with preview (Super+W)
+- **Wallpapers** — photos, videos, Wallpaper Engine scenes and GLSL shaders with previews (Super+W), see [the wallpaper manager](docs/wallpaper-manager.md)
 - **Emoji picker** — emoji selection (Super+.)
 - **Clipboard** — clipboard history (Super+V)
 - **Network manager** — Wi-Fi and Ethernet (Super+Alt+N)
