@@ -196,22 +196,30 @@ def _current_gtk_icon_theme() -> str | None:
     return r.stdout.strip().strip("'\"")
 
 
-def _resolve_parent(cfg_parent: str) -> Path | None:
+def _resolve_parent(cfg_parent: str, theme_name: str = "") -> Path | None:
+    """Pick the Tela theme to recolor and inherit from.
+
+    The generated theme must never be its own parent: it is rebuilt with
+    ``shutil.rmtree``, so choosing it deletes the source it was meant to read
+    and leaves an empty theme behind (which is what made the icon theme look
+    randomly broken — every icon fell back to Adwaita, or to nothing at all).
+    """
     parents = _find_tela_parents()
     if not parents:
         return None
     if cfg_parent:
         for p in parents:
-            if p.name == cfg_parent:
+            if p.name == cfg_parent and p.name != theme_name:
                 return p
     current = _current_gtk_icon_theme()
-    if current:
+    if current and current != theme_name:
         for p in parents:
             if p.name == current:
                 return p
     # Prefer the plain (non -light/-dark) variant of whatever was installed.
-    plain = [p for p in parents if not p.name.endswith(("-light", "-dark"))]
-    return (plain or parents)[0]
+    candidates = [p for p in parents if p.name != theme_name]
+    plain = [p for p in candidates if not p.name.endswith(("-light", "-dark"))]
+    return (plain or candidates or parents)[0]
 
 
 def _resolve_source(cfg_source: str, parent: Path | None) -> Path | None:
@@ -392,7 +400,7 @@ def main() -> int:
     do_set = _bool_env("PAWLETTE_PLUGIN_SET_GTK_THEME", True)
     do_configs = _bool_env("PAWLETTE_PLUGIN_UPDATE_GTK_CONFIGS", True)
 
-    parent = _resolve_parent(cfg_parent)
+    parent = _resolve_parent(cfg_parent, theme_name)
     parent_name = (parent.name if parent else cfg_parent) or "Tela-circle"
 
     source_dir = _resolve_source(cfg_source, parent)
