@@ -196,6 +196,33 @@ class WallpaperManagerTest(unittest.TestCase):
             self.assertEqual(command['argv'][0], 'xwinwrap')
             self.assertIn('mpv', command['argv'])
 
+    def _set_xwinwrap_help(self, text, exit_code=1):
+        """Replace the xwinwrap stub with one that prints given help text.
+
+        The real binary prints its usage to stderr and exits non-zero, which
+        is what broke the placeholder detection under pipefail.
+        """
+        stub = self.bin / 'xwinwrap'
+        stub.write_text(f'#!/bin/sh\ncat >&2 <<\'OUT\'\n{text}\nOUT\nexit {exit_code}\n')
+        stub.chmod(0o755)
+
+    def test_x11_video_uses_the_fork_placeholder_in_the_option(self):
+        """takase1121's fork (xwinwrap-git) substitutes %WID, inside --wid=.
+
+        Passing a bare WID to it hands mpv the literal string, and mpv exits
+        with "The wid option must be an integer" — the wallpaper never shows.
+        """
+        self._set_xwinwrap_help("Usage: xwinwrap [-g ...] [-sub] - ...")
+        argv = self.plan('apply', '--kind', 'video', str(self.wallpapers / 'clip.mp4'), session='x11')['commands'][0]['argv']
+        self.assertIn('--wid=%WID', argv)
+        self.assertIn('-fdt', argv)
+
+    def test_x11_video_detects_the_original_xwinwrap_placeholder(self):
+        """The launchpad original has no -sub and wants a bare WID."""
+        self._set_xwinwrap_help("Usage: xwinwrap [-g {w}x{h}+{x}+{y}] ... COMMAND ARG1")
+        argv = self.plan('apply', '--kind', 'video', str(self.wallpapers / 'clip.mp4'), session='x11')['commands'][0]['argv']
+        self.assertIn('--wid=WID', argv)
+
     def test_engine_plan_names_every_output(self):
         argv = self.plan('apply', '--kind', 'engine', '111', session='x11')['commands'][0]['argv']
         self.assertEqual(argv[0], 'linux-wallpaperengine')

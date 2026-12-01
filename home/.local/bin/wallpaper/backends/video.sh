@@ -19,6 +19,18 @@ wp_backend_video_available() {
     esac
 }
 
+# xwinwrap-git uses %WID, the launchpad original uses a bare WID.
+wp_xwinwrap_wid_placeholder() {
+    # -h prints to stderr and exits non-zero, so capture it first.
+    local help
+    help=$(xwinwrap -h 2>&1 || true)
+    if [[ "$help" == *"-sub"* ]]; then
+        printf '%%WID\n'
+    else
+        printf 'WID\n'
+    fi
+}
+
 wp_backend_video_plan() {
     local path="$1" session="$2" outputs="$3"
     local -a plans=()
@@ -47,15 +59,19 @@ wp_backend_video_plan() {
             fi
             ((${#names[@]})) || { wp_err "no X11 outputs found with xrandr"; return 1; }
 
-            local geometry
+            local geometry wid
+            wid=$(wp_xwinwrap_wid_placeholder)
             for name in "${names[@]}"; do
                 geometry=$(wp_outputs_geometry_x11 | awk -v n="$name" '$1 == n {print $2; exit}')
                 [[ -n "$geometry" ]] || { wp_err "unknown X11 output: $name"; return 1; }
 
                 local -a mpv_args=("${WALLPAPER_X11_MPV_ARGS[@]}")
                 mpv_args+=("--input-ipc-server=$WP_STATE_DIR/mpv-video.sock")
-                local -a argv=(xwinwrap -g "$geometry" -ni -s -nf -b -un -argb -fdt --
-                    mpv -wid WID "${mpv_args[@]}" "$path")
+                # The fork wants the placeholder inside the option value
+                # (--wid=%WID) and -fdt to make the window a desktop type;
+                # the original takes it as a separate argument (-wid WID).
+                local -a argv=(xwinwrap -g "$geometry" -ni -s -nf -b -un -fdt --
+                    mpv --wid="$wid" "${mpv_args[@]}" "$path")
                 plans+=("$(jq -cn --argjson argv "$(wp_json_cmd "${argv[@]}")" \
                     '{argv: $argv, mode: "spawn"}')")
             done
