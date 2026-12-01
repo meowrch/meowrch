@@ -57,8 +57,14 @@ fi
 if [[ -n "$widget" ]] && pgrep -x quickshell >/dev/null 2>&1; then
     # Toggle through the widget socket: it is path-independent, so the
     # dispatch works for a dev checkout, an AUR install or a ~/.config copy.
+    # A socket file proves nothing on its own — a crashed or test instance
+    # leaves it behind and connecting then fails — so a refused connection
+    # removes it and falls through to the rofi menu instead of exiting.
     if [[ -S "/tmp/quickshell_$widget" ]]; then
-        exec socat - UNIX-CONNECT:"/tmp/quickshell_$widget"
+        if socat - UNIX-CONNECT:"/tmp/quickshell_$widget"; then
+            exit 0
+        fi
+        rm -f "/tmp/quickshell_$widget"
     fi
 fi
 
