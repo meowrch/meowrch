@@ -179,6 +179,16 @@ if not colors_file.exists():
 
 colors_content: bytes = colors_file.read_bytes()
 
+# A previous run replaces the rendered text with the .tdesktop-theme ZIP, so
+# after `pawlette apply --skip-templates` this file is already an archive.
+# Rebuilding it needs the colours, which were not rendered this time.
+if colors_content[:2] == b"PK":
+    log.info(
+        "colors.tdesktop-theme is already a built archive; "
+        "run `pawlette render` (or apply without --skip-templates) to rebuild it"
+    )
+    sys.exit(0)
+
 # ---------------------------------------------------------------------------
 # Resolve background
 # ---------------------------------------------------------------------------
