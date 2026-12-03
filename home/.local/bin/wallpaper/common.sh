@@ -381,8 +381,32 @@ wp_awww_running() {
     wp_have awww && awww query >/dev/null 2>&1
 }
 
+# Only a daemon this manager started is ours to stop. The pid is recorded when
+# the daemon is launched, exactly like every other backend; a `pgrep -x
+# awww-daemon` here would also match a daemon started by hand — or by anything
+# else on the machine, which is how a test run could take down the live
+# wallpaper.
+WP_AWWW_PID_FILE="$WP_PID_DIR/awww.pid"
+
 wp_awww_daemon_pid() {
-    pgrep -x awww-daemon 2>/dev/null | head -n1
+    [[ -r "$WP_AWWW_PID_FILE" ]] || return 0
+    local pid pgid comm
+    read -r pid pgid comm <"$WP_AWWW_PID_FILE" || true
+    [[ -n "$pid" ]] || return 0
+    wp_pid_alive "$pid" || return 0
+    # A recycled pid must not be mistaken for the daemon.
+    [[ -n "$comm" && "$(wp_proc_comm "$pid")" != "$comm" ]] && return 0
+    printf '%s\n' "$pid"
+}
+
+wp_record_awww_daemon() {
+    local pid pgid comm
+    pid=$(pgrep -x awww-daemon 2>/dev/null | head -n1)
+    [[ -n "$pid" ]] || return 0
+    pgid=$(wp_proc_pgid "$pid")
+    comm=$(wp_proc_comm "$pid")
+    printf '%s %s %s\n' "$pid" "${pgid:-$pid}" "${comm:-awww-daemon}" \
+        >"$WP_AWWW_PID_FILE"
 }
 
 wp_stop_awww_daemon() {
@@ -397,10 +421,13 @@ wp_stop_awww_daemon() {
         waited=$((waited + 1))
     done
     wp_pid_alive "$pid" && kill -9 "$pid" 2>/dev/null || true
+    rm -f "$WP_AWWW_PID_FILE"
     return 0
 }
 
 wp_start_awww_daemon() {
+    # Already answering: reuse it. It is not ours, so it is not recorded and
+    # never stopped by this manager.
     wp_awww_running && return 0
     wp_have awww-daemon || return 1
     local launcher="$WP_BIN_DIR/uwsm-launcher.sh"
@@ -412,7 +439,10 @@ wp_start_awww_daemon() {
 
     local waited=0
     while ((waited < 40)); do
-        wp_awww_running && return 0
+        if wp_awww_running; then
+            wp_record_awww_daemon
+            return 0
+        fi
         sleep 0.15
         waited=$((waited + 1))
     done

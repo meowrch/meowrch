@@ -601,5 +601,55 @@ class SetWallpaperWrapperTest(unittest.TestCase):
         self.assertEqual(self.calls.read_text().split(), ['stop'])
 
 
+class AwwwOwnershipTest(unittest.TestCase):
+    """The manager must only ever stop a daemon it started itself.
+
+    Regression: `wp_awww_daemon_pid` used a bare `pgrep -x awww-daemon`, which
+    matches every daemon on the machine. A test run applying a live wallpaper
+    therefore killed the user's real wallpaper process, leaving a black screen.
+    """
+
+    def _source_common(self, tmp_path):
+        common = (HOME_FILES / '.local/bin/wallpaper/common.sh')
+        return common.read_text()
+
+    def test_stop_ignores_daemon_it_did_not_start(self):
+        # No pid file -> nothing to own -> nothing to kill.
+        import subprocess, tempfile, textwrap
+
+        with tempfile.TemporaryDirectory(prefix='awww-ownership ') as tmp:
+            root = Path(tmp)
+            state = root / 'state'
+            pid_dir = state / 'meowrch/wallpaper/procs'
+            pid_dir.mkdir(parents=True)
+
+            # A decoy process the manager never recorded.
+            decoy = subprocess.Popen(['sleep', '30'])
+
+            common = (HOME_FILES / '.local/bin/wallpaper/common.sh').read_text()
+            script = textwrap.dedent(f"""
+                set -u
+                WP_STATE_HOME='{state}'
+                WP_STATE_DIR='{pid_dir.parent}'
+                WP_PID_DIR='{pid_dir}'
+                WP_BIN_DIR='/nonexistent'
+                {common}
+                wp_stop_awww_daemon
+                exit 0
+            """)
+            subprocess.run(
+                ['bash', '-c', script],
+                env={'PATH': '/usr/bin:/bin', 'HOME': str(root)},
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertIsNone(
+                decoy.poll(), 'an unrecorded awww-daemon must not be killed'
+            )
+            decoy.terminate()
+            decoy.wait(timeout=5)
+
+
 if __name__ == '__main__':
     unittest.main()
