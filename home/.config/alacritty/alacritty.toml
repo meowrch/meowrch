@@ -1,6 +1,6 @@
 [general]
 import = [
-    "~/.config/alacritty/themes/pawlette.toml"
+    "~/.config/alacritty/themes/meowrch.toml"
 ]
 
 [window]
