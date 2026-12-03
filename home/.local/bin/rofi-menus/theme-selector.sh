@@ -58,12 +58,23 @@ get_logo() {
 execute_apply() {
     local theme="$1"
     local variant="$2"
-    mkdir -p "$(dirname "$DYNAMIC_STATE_FILE")"
-    echo "0" > "$DYNAMIC_STATE_FILE"
+    local state_dir
+    state_dir="$(dirname "$DYNAMIC_STATE_FILE")"
+
+    # Flip the dynamic flag only after the theme actually applied: a failed
+    # apply must leave both the old palette and the old mode in place.
     if [[ -z "$variant" || "$variant" == "default" ]]; then
-        pawlette apply theme "$theme"
+        if pawlette apply theme "$theme"; then
+            mkdir -p "$state_dir" && echo "0" > "$DYNAMIC_STATE_FILE"
+        else
+            rofi -e "Failed to apply theme '$theme'. The previous theme is still active." 2>/dev/null || true
+        fi
     else
-        pawlette apply theme "$theme" --variant "$variant"
+        if pawlette apply theme "$theme" --variant "$variant"; then
+            mkdir -p "$state_dir" && echo "0" > "$DYNAMIC_STATE_FILE"
+        else
+            rofi -e "Failed to apply theme '$theme' ($variant). The previous theme is still active." 2>/dev/null || true
+        fi
     fi
 }
 
@@ -73,9 +84,14 @@ toggle_dynamic_theme() {
     local current_state=$(cat "$DYNAMIC_STATE_FILE")
     if [[ "$current_state" == "1" ]]; then
         echo "0" > "$DYNAMIC_STATE_FILE"
-    else
+    elif [[ ! -f "$CURRENT_WALL" ]]; then
+        # Nothing to extract a palette from yet; the next wallpaper applies it.
         echo "1" > "$DYNAMIC_STATE_FILE"
-        [[ -f "$CURRENT_WALL" ]] && pawlette apply image "$CURRENT_WALL"
+        rofi -e "Dynamic theme enabled. Pick a wallpaper to generate the palette." 2>/dev/null || true
+    elif pawlette apply image "$CURRENT_WALL"; then
+        echo "1" > "$DYNAMIC_STATE_FILE"
+    else
+        rofi -e "Could not apply the wallpaper palette. Dynamic theme stays disabled." 2>/dev/null || true
     fi
 }
 
