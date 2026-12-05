@@ -23,7 +23,10 @@ echo "Starting pre-install..." && sleep 2
 #######################################################
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     echo "Initializing git submodules..."
-    git submodule update --init --recursive
+    if ! git submodule update --init --recursive; then
+        echo "Error: Failed to initialize git submodules." >&2
+        exit 1
+    fi
 else
     echo "Error: This directory is not a git repository. Please clone the project using git clone."
     exit 1
@@ -35,8 +38,11 @@ fi
 #######################################################
 dependencies=(python python-pip)
 for package in "${dependencies[@]}"; do
-    if ! pacman -Q $package &> /dev/null; then
-        sudo pacman -S --needed $package
+    if ! pacman -Q "$package" &> /dev/null; then
+        if ! sudo pacman -S --needed "$package"; then
+            echo "Error: Failed to install $package." >&2
+            exit 1
+        fi
     fi
 done
 #######################################################
@@ -54,8 +60,11 @@ declare -a packages=(
 )
 
 for package in "${packages[@]}"; do
-    if ! pip show $package &> /dev/null; then
-        pip install $package --break-system-packages
+    if ! pip show "$package" &> /dev/null; then
+        if ! pip install "$package" --break-system-packages; then
+            echo "Error: Failed to install $package." >&2
+            exit 1
+        fi
     fi
 done
 #######################################################
