@@ -42,6 +42,12 @@ function y
 end
 
 #####################################
+##==> Keybindings
+#####################################
+# Delete one path component instead of the whole argument.
+bind ctrl-backspace backward-kill-path-component
+
+#####################################
 ##==> Shell Customization
 #####################################
 fish_config theme choose meowrch
