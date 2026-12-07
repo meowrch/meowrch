@@ -461,8 +461,13 @@ def step_consent_gate() -> None:
         "================================================================\n",
         file=sys.stderr,
     )
-    if not confirm("Proceed with the migration?", default=False):
-        fail("Migration cancelled by user.")
+    # The updater already showed the script and asked for confirmation before
+    # running it; asking a third time only breaks unattended runs and adds
+    # nothing. Keep the prompt for a direct invocation (MEOWRCH_UPDATE_RUNNER is
+    # what the updater sets).
+    if not os.environ.get("MEOWRCH_UPDATE_CONFIRMED"):
+        if not confirm("Proceed with the migration?", default=False):
+            fail("Migration cancelled by user.")
 
 
 def step_packages() -> None:
