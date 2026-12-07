@@ -94,3 +94,47 @@ jobs:
             echo "- File: \`${{ steps.find.outputs.path }}\`"
             echo "- Size: $(wc -c < '${{ steps.find.outputs.path }}') bytes"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # update-meowrch prefers migrations/migrate_to_<version>*.py in the tag, which
+  # is what this repository ships. Attaching the same file to the release keeps
+  # the older updater (3.x, 4.0, 4.1) able to update, since those versions only
+  # look at release assets.
+  attach-asset:
+    name: Attach migration to the release
+    needs: validate
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the migration path
+        id: find
+        run: |
+          version="${{ github.event.release.tag_name }}"
+          version="${version#v}"
+          for candidate in \
+            "migrations/migrate_to_${version}_light.py" \
+            "migrations/migrate_to_${version}.py"
+          do
+            if [[ -f "$candidate" ]]; then
+              echo "path=$candidate" >> "$GITHUB_OUTPUT"
+              echo "name=$(basename "$candidate")" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::No migration found for $version"
+          exit 1
+
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            "${{ steps.find.outputs.path }}" \
+            --clobber
+          echo "Attached ${{ steps.find.outputs.name }} to the release"
+

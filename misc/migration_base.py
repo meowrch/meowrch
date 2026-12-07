@@ -225,7 +225,8 @@ def check_meowrch_tools_updated() -> None:
             "Please install it and ensure it is up to date before running the migration."
         )
 
-    installed_version = result.stdout.strip().split()[-1]
+    fields = result.stdout.split()
+    installed_version = fields[-1] if fields else "unknown"
     info(f"meowrch-tools installed: {installed_version}")
 
     outdated_info = ""
