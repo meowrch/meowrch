@@ -17,6 +17,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -73,17 +74,16 @@ class PackageManager:
     @staticmethod
     def _run(command: list[str], title: str) -> int:
         info(f"{title}: {' '.join(command)}")
+        # Stream instead of capture: a full upgrade with several AUR builds can
+        # take many minutes, and captured output shows nothing on screen — it
+        # looks like a hang, and pacman/makepkg prompts go unseen.
         try:
-            proc = subprocess.run(command, check=False, text=True,
-                                  capture_output=True)
+            proc = subprocess.run(command, check=False)
         except FileNotFoundError:
             warn(f"Command not found: {command[0]}")
             return 127
-
-        if proc.stdout and proc.stdout.strip():
-            print(proc.stdout.strip())
-        if proc.stderr and proc.stderr.strip():
-            print(proc.stderr.strip(), file=sys.stderr)
+        sys.stdout.flush()
+        sys.stderr.flush()
         return proc.returncode
 
     @classmethod
@@ -236,26 +236,41 @@ class GitHubSync:
         # Tags in this repository have no "v" prefix, but a maintainer can cut
         # one by accident and the release workflow accepts both forms. Try the
         # plain tag first, then the prefixed one, instead of failing every fetch.
+        #
+        # Retry transient failures: a single TLS handshake timeout used to abort
+        # the migration after some files were already written, leaving the user
+        # on a half-updated system. Only a 404 moves on to the next tag.
         last_error = ""
         for tag in (self.tag, f"v{self.tag}"):
             url = (
                 f"https://raw.githubusercontent.com/{self.repo}"
                 f"/refs/tags/{tag}/{repo_rel_path}"
             )
-            req = Request(
-                url,
-                headers={"User-Agent": f"{self._USER_AGENT_PREFIX}/{tag}"},
-            )
-            try:
-                with urlopen(req, timeout=25) as resp:
-                    return resp.read()
-            except HTTPError as exc:
-                last_error = f"{url} → HTTP {exc.code}"
-                if exc.code != 404:
-                    break
-            except URLError as exc:
-                last_error = f"{url} → {exc.reason}"
-                break
+            for attempt in range(1, FETCH_ATTEMPTS + 1):
+                req = Request(
+                    url,
+                    headers={"User-Agent": f"{self._USER_AGENT_PREFIX}/{tag}"},
+                )
+                try:
+                    with urlopen(req, timeout=FETCH_TIMEOUT) as resp:
+                        return resp.read()
+                except HTTPError as exc:
+                    last_error = f"{url} → HTTP {exc.code}"
+                    if exc.code == 404:
+                        # This tag does not have the file; try the next spelling.
+                        break
+                    # Any other status is not going to improve by retrying.
+                    raise RuntimeError(last_error)
+                except (URLError, OSError) as exc:
+                    reason = getattr(exc, "reason", exc)
+                    last_error = f"{url} → {reason}"
+                    if attempt == FETCH_ATTEMPTS:
+                        break
+                    info(
+                        f"Network error fetching {repo_rel_path} "
+                        f"(attempt {attempt}/{FETCH_ATTEMPTS}): {reason}; retrying"
+                    )
+                    time.sleep(FETCH_BACKOFF * attempt)
         raise RuntimeError(last_error or "unknown error")
 
     def fetch_file(self, repo_rel_path: str) -> bytes:
@@ -303,6 +318,12 @@ class GitHubSync:
 
 MIGRATION_TAG = "4.2.0"
 REPO = "meowrch/meowrch"
+
+# Network reads are retried: a single TLS timeout must not abort a
+# migration that has already rewritten part of the config tree.
+FETCH_ATTEMPTS = 4
+FETCH_TIMEOUT = 20
+FETCH_BACKOFF = 2
 
 # Files that 4.2 rewrote or introduced. Everything else under ~/.config stays
 # untouched, in particular the user-owned userprefs.lua / userprefs.kdl.
@@ -549,9 +570,43 @@ def step_delete_obsolete() -> None:
 
 
 def step_sync_configs() -> None:
-    info("Syncing 4.2.0 configuration...")
+    """Write the 4.2 config files, reporting progress and surviving a flaky line.
+
+    A single TLS timeout on file 2 of 64 used to abort the whole migration and
+    leave the tree half old and half new. Each file is now retried by
+    GitHubSync, and a file that still fails is collected instead of raising, so
+    the run can finish what it can and tell the user exactly what is missing.
+    """
+    info(f"Syncing 4.2.0 configuration ({len(SYNC_PATHS)} files)...")
     gh = GitHubSync(repo=REPO, tag=MIGRATION_TAG)
-    gh.sync_files(SYNC_PATHS, executable_files=EXECUTABLE_FILES)
+    failed: list[tuple[str, str]] = []
+
+    for index, rel in enumerate(SYNC_PATHS, 1):
+        try:
+            gh.sync_file(rel, executable=(rel in EXECUTABLE_FILES))
+        except SystemExit:
+            # GitHubSync calls fail() on error, which raises SystemExit. One
+            # unreachable file is not a reason to stop the whole migration.
+            failed.append((rel, "download failed"))
+            warn(f"[{index}/{len(SYNC_PATHS)}] {rel}: failed, continuing")
+            continue
+        except (RuntimeError, OSError) as error:
+            failed.append((rel, str(error)))
+            warn(f"[{index}/{len(SYNC_PATHS)}] {rel}: {error}, continuing")
+            continue
+        if index % 10 == 0 or index == len(SYNC_PATHS):
+            info(f"  {index}/{len(SYNC_PATHS)} files written")
+
+    if failed:
+        details = "\n".join(f"  - {rel} ({reason})" for rel, reason in failed)
+        fail(
+            "Some configuration files could not be downloaded, so the system is\n"
+            "only partly updated:\n"
+            f"{details}\n\n"
+            "Your data is safe and the version was not advanced. Re-run\n"
+            "'meowrch update' when the network is stable; already written files\n"
+            "are overwritten with identical content, so re-running is safe."
+        )
 
 
 def step_write_mewline_helper() -> None:

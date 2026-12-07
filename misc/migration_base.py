@@ -85,17 +85,16 @@ class PackageManager:
     @staticmethod
     def _run(command: list[str], title: str) -> int:
         info(f"{title}: {' '.join(command)}")
+        # Stream instead of capture: a full upgrade with several AUR builds can
+        # take many minutes, and captured output shows nothing on screen — it
+        # looks like a hang, and pacman/makepkg prompts go unseen.
         try:
-            proc = subprocess.run(command, check=False, text=True,
-                                  capture_output=True)
+            proc = subprocess.run(command, check=False)
         except FileNotFoundError:
             warn(f"Command not found: {command[0]}")
             return 127
-
-        if proc.stdout and proc.stdout.strip():
-            print(proc.stdout.strip())
-        if proc.stderr and proc.stderr.strip():
-            print(proc.stderr.strip(), file=sys.stderr)
+        sys.stdout.flush()
+        sys.stderr.flush()
         return proc.returncode
 
     # ------------------------------------------------------------------
