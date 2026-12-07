@@ -410,11 +410,20 @@ EXECUTABLE_FILES: frozenset[str] = frozenset({
     "home/.local/share/pawlette/plugins/telegram.py",
 })
 
-# Removed in 4.2: nothing. The old helper scripts are kept so existing configs
-# and user keybinds keep working; only their behaviour moved into the new
-# wallpaper manager.
-OBSOLETE_FILES: tuple[str, ...] = ()
-OBSOLETE_DIRS: tuple[str, ...] = ()
+# The old Python Mewline bar is being removed, and its config is read by
+# nothing afterwards: the Quickshell shell uses preferences.conf and a one-line
+# aur-helper file instead. The .scss theme and its rendered output belong to the
+# Fabric bar only.
+OBSOLETE_FILES: tuple[str, ...] = (
+    ".config/mewline/config.json",
+    ".config/mewline/themes/meowrch.scss.pawlette",
+    ".config/mewline/themes/meowrch.scss",
+)
+
+# Left empty when the legacy files are gone.
+OBSOLETE_DIRS: tuple[str, ...] = (
+    ".config/mewline/themes",
+)
 
 
 def _home() -> Path:
@@ -443,6 +452,7 @@ def step_consent_gate() -> None:
         "  * Install quickshell, mewline-qs and xdotool for the new bar.\n"
         "  * Replace the old wallpaper scripts with meowrch-wallpaper.\n"
         "  * Overwrite the Hyprland, bspwm, kitty, fish and menu configs with 4.2.0.\n"
+        "  * Delete the old Mewline bar config (config.json, .scss theme).\n"
         "  * Keep ~/.config/hypr/userprefs.lua and ~/.config/niri/userprefs.kdl.\n"
         "\n"
         "Niri is not installed by this migration: there is no add-on installer,\n"
@@ -518,17 +528,42 @@ def step_delete_obsolete() -> None:
         if path.is_file() or path.is_symlink():
             path.unlink()
             info(f"Removed {path}")
+
+    # Only drop directories that are empty afterwards: .config/mewline/themes
+    # may hold themes the user added, and those are not ours to delete.
     for rel in OBSOLETE_DIRS:
         path = home / rel
-        if path.is_dir():
-            shutil.rmtree(path)
-            info(f"Removed {path}")
+        if path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
+            info(f"Removed empty {path}")
+
+    mewline_dir = home / ".config" / "mewline"
+    if mewline_dir.is_dir() and not any(mewline_dir.iterdir()):
+        mewline_dir.rmdir()
+        info(f"Removed empty {mewline_dir}")
 
 
 def step_sync_configs() -> None:
     info("Syncing 4.2.0 configuration...")
     gh = GitHubSync(repo=REPO, tag=MIGRATION_TAG)
     gh.sync_files(SYNC_PATHS, executable_files=EXECUTABLE_FILES)
+
+
+def step_write_mewline_helper() -> None:
+    """Record the AUR helper for the Mewline bar.
+
+    The bar reads ~/.config/mewline/aur-helper and falls back to yay when the
+    file is missing, so a paru user would silently get failing package actions.
+    """
+    helper = PackageManager.detect_aur_helper()
+    if not helper:
+        info("No AUR helper found; the bar will assume yay.")
+        return
+
+    target = _home() / ".config" / "mewline" / "aur-helper"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(helper + "\n", encoding="utf-8")
+    info(f"Mewline AUR helper recorded: {helper}")
 
 
 def step_permissions() -> None:
@@ -739,12 +774,13 @@ def main() -> None:
     step_delete_obsolete()     # 6. remove files 4.2 no longer ships
     step_sync_configs()        # 7. fetch the 4.2.0 configs
     step_seed_new_userprefs()  # 8. default Niri userprefs if absent
-    step_permissions()         # 9. restore the executable bit
-    step_refresh_caches()      # 10. drop caches holding 4.1.1 names
-    step_render_templates()    # 11. render the new .pawlette files
-    step_check_wallpaper()     # 12. verify the wallpaper fallback
-    step_install_vscode_theme()  # 13. publish the 1.2.0 editor theme
-    step_finish()              # 14. tell the user what to do next
+    step_write_mewline_helper()  # 9. record the AUR helper for the bar
+    step_permissions()         # 10. restore the executable bit
+    step_refresh_caches()      # 11. drop caches holding 4.1.1 names
+    step_render_templates()    # 12. render the new .pawlette files
+    step_check_wallpaper()     # 13. verify the wallpaper fallback
+    step_install_vscode_theme()  # 14. publish the 1.2.0 editor theme
+    step_finish()              # 15. tell the user what to do next
 
     info(f"Migration to {MIGRATION_TAG} complete.")
 

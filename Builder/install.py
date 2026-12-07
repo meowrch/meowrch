@@ -126,6 +126,7 @@ class Builder:
             self.daemons_setting()
             PostInstallation.apply(self.build_options)
             self.apply_default_theme()
+            self.write_mewline_config()
             self.record_components()
 
             self._remove_installation_marker()
@@ -144,6 +145,27 @@ class Builder:
             self._cleanup_failed_installation()
             raise
 
+
+    def write_mewline_config(self) -> None:
+        """Record the AUR helper for the Mewline bar.
+
+        The bar's package manager reads ~/.config/mewline/aur-helper to know
+        whether to call yay or paru. Without the file it assumes yay, so a user
+        who picked paru would see the bar's package actions fail.
+        """
+        helper = getattr(self.build_options.aur_helper, "value", None)
+        if not helper:
+            return
+        # "yay-bin" is the yay package variant; the binary is still `yay`.
+        helper = {"yay-bin": "yay"}.get(helper, helper)
+
+        target = Path.home() / ".config" / "mewline" / "aur-helper"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(helper + "\n", encoding="utf-8")
+            logger.success(f"Mewline AUR helper recorded: {helper}")
+        except OSError as error:
+            logger.warning(f"Could not write {target}: {error}")
 
     def packages_installation(self) -> None:
         logger.info("Starting the package installation process")
