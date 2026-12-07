@@ -14,6 +14,7 @@ from managers.package_manager import PackageManager
 from managers.post_install_manager import PostInstallation
 from packages import BASE, CUSTOM
 from question import Question
+from utils import components_state
 from utils.config_backup import ConfigBackup
 from utils.schemes import BuildOptions, NotInstalledPackages, TerminalShell
 
@@ -123,6 +124,7 @@ class Builder:
 
             self.daemons_setting()
             PostInstallation.apply(self.build_options)
+            self.record_components()
 
             self._remove_installation_marker()
 
@@ -156,6 +158,31 @@ class Builder:
         )
 
         logger.success("The installation process of all packages is complete!")
+
+    def record_components(self) -> None:
+        """Persist which window managers this install provides.
+
+        `meowrch wm` reads this file instead of guessing from pacman, so it can
+        tell a component the user chose from a package pulled in as a
+        dependency.
+        """
+        try:
+            manifest = Path(__file__).resolve().parent.parent / "misc" / "components.json"
+            published = components_state.publish_system_manifest(manifest)
+            logger.success(f"Component manifest installed at {published}")
+
+            state = components_state.initial_state(
+                install_bspwm=self.build_options.install_bspwm,
+                install_hyprland=self.build_options.install_hyprland,
+                install_niri=self.build_options.install_niri,
+            )
+            components_state.write_user_state(state)
+            chosen = ", ".join(sorted(state["wm"])) or "none"
+            logger.success(f"Recorded window managers: {chosen}")
+        except (OSError, subprocess.CalledProcessError) as error:
+            # A missing state file only costs `meowrch wm` its ability to tell
+            # chosen components apart; the installation itself is complete.
+            logger.warning(f"Could not record installed components: {error}")
 
     def _build_hyprbars(self) -> None:
         logger.info("Building Hyprbars for the Hyprland session...")

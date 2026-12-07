@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "components": {
+    "bspwm": {
+      "description": "BSPWM (X11, tiling)",
+      "session": "x11",
+      "pacman": [
+        "xorg-server",
+        "bspwm",
+        "sxhkd",
+        "xorg-xinit",
+        "xclip",
+        "feh",
+        "wmname",
+        "polybar",
+        "xorg-xrandr",
+        "xsettingsd",
+        "clipnotify",
+        "dunst",
+        "xorg-xsetroot",
+        "picom",
+        "maim"
+      ],
+      "aur": [
+        "xkb-switch",
+        "betterlockscreen"
+      ],
+      "owns": [
+        ".config/bspwm",
+        ".config/polybar",
+        ".config/X11",
+        ".config/xsettingsd",
+        ".config/dunst",
+        ".config/betterlockscreen"
+      ],
+      "needs": [],
+      "primary": "bspwm"
+    },
+    "hyprland": {
+      "description": "Hyprland (Wayland, tiling)",
+      "session": "wayland",
+      "pacman": [
+        "hyprland",
+        "waybar",
+        "hyprlock",
+        "awww",
+        "wl-clipboard",
+        "xdg-desktop-portal-hyprland",
+        "qt5-wayland",
+        "qt6-wayland",
+        "xdg-desktop-portal-wlr",
+        "hypridle",
+        "hyprpicker",
+        "wlr-randr",
+        "uwsm",
+        "libnewt",
+        "swaync",
+        "wl-clip-persist",
+        "grim",
+        "slurp"
+      ],
+      "aur": [
+        "hyprprop",
+        "grimblast-git"
+      ],
+      "owns": [
+        ".config/hypr",
+        ".config/uwsm/env-hyprland",
+        ".config/uwsm/env-hyprland.d"
+      ],
+      "needs": [],
+      "primary": "hyprland"
+    },
+    "niri": {
+      "description": "Niri (Wayland, scrollable)",
+      "session": "wayland",
+      "pacman": [
+        "niri",
+        "xwayland-satellite",
+        "uwsm",
+        "waybar",
+        "qt5-wayland",
+        "qt6-wayland",
+        "xdg-desktop-portal-gnome",
+        "awww",
+        "wlr-randr",
+        "hypridle",
+        "hyprlock",
+        "gammastep",
+        "grim",
+        "slurp",
+        "wf-recorder",
+        "hyprpicker",
+        "wl-clipboard",
+        "wl-clip-persist",
+        "swaync"
+      ],
+      "aur": [],
+      "owns": [
+        ".config/niri"
+      ],
+      "needs": [
+        ".config/hypr/hyprlock.conf",
+        ".config/hypr/hyprlock.conf.pawlette"
+      ],
+      "primary": "niri"
+    }
+  }
+}
