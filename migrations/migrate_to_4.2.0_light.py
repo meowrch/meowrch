@@ -434,7 +434,8 @@ def step_consent_gate() -> None:
         "  * Overwrite the Hyprland, bspwm, kitty, fish and menu configs with 4.2.0.\n"
         "  * Keep ~/.config/hypr/userprefs.lua and ~/.config/niri/userprefs.kdl.\n"
         "\n"
-        "Niri is installed only if you pick it: this migration does not add it.\n"
+        "Niri is not installed by this migration: there is no add-on installer,\n"
+        "and its packages are only selected by the full installer wizard.\n"
         "Your current wallpaper is preserved and re-applied at the end.\n"
         "================================================================\n",
         file=sys.stderr,
@@ -584,11 +585,17 @@ def step_finish() -> None:
         "  Configs          : synced from the 4.2.0 tag\n"
         "  Wallpaper        : meowrch-wallpaper replaced the old scripts\n"
         "  Bar              : Mewline QS (quickshell + mewline-qs)\n"
-        "  Niri             : not installed (opt in with 'sh install.sh' if wanted)\n"
+        "  Niri             : configs installed, packages not (see below)\n"
         "\n"
-        "NEXT: log out and back in so Hyprland picks up the new Lua modules,\n"
-        "      the bar and the wallpaper daemon start cleanly.\n"
-        "      Check Dev Mode in the power menu once you are back.\n"
+        "Niri needs its own package set. There is no add-on installer, so the\n"
+        "supported way is to run 'sh install.sh' again and tick niri in the\n"
+        "window-manager question. That is a full reinstall: it asks about backups\n"
+        "first and keeps your userprefs files, but read its prompts before saying\n"
+        "yes. The Niri configs are already in place for when you do.\n"
+        "\n"
+        "NEXT: log out and back in so the compositor picks up the new Lua\n"
+        "      modules, the bar and the wallpaper daemon start cleanly.\n"
+        "      Check Desktop Mode in the power menu once you are back.\n"
         "==========================================================================\n",
         file=sys.stderr,
     )

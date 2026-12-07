@@ -37,8 +37,19 @@ class FileSystemManager:
 
         logger.success("The process of creating default directories is complete!")
 
+    # Files the user is expected to edit. They are copied only when missing, so
+    # reinstalling Meowrch never discards local customisations of the session
+    # config. Keep in sync with what the configs themselves promise
+    # ("Never edited by Meowrch").
+    PRESERVE_IF_EXISTS = frozenset({"userprefs.lua", "userprefs.kdl"})
+
     @staticmethod
-    def copy_with_exclusions(src: Path, dst: Path, exclusions: list) -> None:
+    def copy_with_exclusions(
+        src: Path,
+        dst: Path,
+        exclusions: list,
+        preserve_if_exists: frozenset[str] = frozenset(),
+    ) -> None:
         os.makedirs(dst, exist_ok=True)
 
         for item in os.listdir(src):
@@ -48,9 +59,16 @@ class FileSystemManager:
 
             if os.path.isdir(item_path):
                 FileSystemManager.copy_with_exclusions(
-                    src=item_path, dst=os.path.join(dst, item), exclusions=exclusions
+                    src=item_path,
+                    dst=os.path.join(dst, item),
+                    exclusions=exclusions,
+                    preserve_if_exists=preserve_if_exists,
                 )
             else:
+                target = os.path.join(dst, item)
+                if item in preserve_if_exists and os.path.exists(target):
+                    logger.info(f"Keeping existing {target}")
+                    continue
                 shutil.copy2(item_path, dst)
 
     @staticmethod
@@ -107,6 +125,7 @@ class FileSystemManager:
             src=Path("./home/.config"),
             dst=home / ".config",
             exclusions=config_folders_exclusions,
+            preserve_if_exists=FileSystemManager.PRESERVE_IF_EXISTS,
         )
 
         shutil.copytree(

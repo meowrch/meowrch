@@ -6,6 +6,7 @@
 -- ╚██████╔╝██████╔╝███████╗██║░░██║  ██║░░░░░██║░░██║███████╗██║░░░░░██████╔╝
 -- ░╚═════╝░╚═════╝░╚══════╝╚═╝░░╚═╝  ╚═╝░░░░░╚═╝░░╚═╝╚══════╝╚═╝░░░░░╚═════╝░
 -- Set your personal hyprland configuration here
+-- Reinstalling Meowrch keeps this file as-is.
 
 
 -- ##==> Optimization for your operating mode (default.lua / powersaver.lua / gaming.lua)
