@@ -1,0 +1,96 @@
+name: Release migration check
+
+# Fail the release when update-meowrch would have nothing to run.
+
+on:
+  release:
+    types: [published]
+  push:
+    tags:
+      - '*'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate migration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Determine release version
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            tag="${{ github.event.release.tag_name }}"
+          else
+            tag="${{ github.ref_name }}"
+          fi
+          version="${tag#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $tag (version $version)"
+
+      - name: Find migration script
+        id: find
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          light="migrations/migrate_to_${version}_light.py"
+          full="migrations/migrate_to_${version}.py"
+
+          if [[ -f "$light" ]]; then
+            echo "path=$light" >> "$GITHUB_OUTPUT"
+            echo "type=light" >> "$GITHUB_OUTPUT"
+            echo "Found $light (light)"
+          elif [[ -f "$full" ]]; then
+            echo "path=$full" >> "$GITHUB_OUTPUT"
+            echo "type=full" >> "$GITHUB_OUTPUT"
+            echo "Found $full (full)"
+          else
+            echo "::error::No migration for $version. Expected one of:" >&2
+            echo "::error::  $light" >&2
+            echo "::error::  $full" >&2
+            echo "::error::update-meowrch will not offer this release to anyone without it." >&2
+            exit 1
+          fi
+
+      - name: Check the migration compiles
+        run: |
+          python3 - "${{ steps.find.outputs.path }}" <<'PY'
+          import sys
+          path = sys.argv[1]
+          source = open(path, "rb").read()
+          try:
+              compile(source, path, "exec")
+          except SyntaxError as exc:
+              print(f"::error file={path}::{exc}")
+              raise SystemExit(1)
+          print(f"{path}: syntax OK")
+          PY
+
+      - name: Check the migration has the required guard
+        run: |
+          path="${{ steps.find.outputs.path }}"
+          # update-meowrch runs the script with MEOWRCH_UPDATE_RUNNER=1 and the
+          # guard refuses a bare `python migrate_to_x.py`. Without it the script
+          # also runs fine when clicked from a file manager, which is not what
+          # anyone wants for something that touches ~/.config.
+          if ! grep -q 'MEOWRCH_UPDATE_RUNNER' "$path"; then
+            echo "::error file=$path::Missing MEOWRCH_UPDATE_RUNNER guard"
+            echo "::error::Use check_called_from_update_script() from misc/migration_base.py (or inline it for light migrations)."
+            exit 1
+          fi
+          echo "$path: runner guard present"
+
+      - name: Summary
+        run: |
+          {
+            echo "### Migration for ${{ steps.version.outputs.version }}"
+            echo ""
+            echo "- Type: \`${{ steps.find.outputs.type }}\`"
+            echo "- File: \`${{ steps.find.outputs.path }}\`"
+            echo "- Size: $(wc -c < '${{ steps.find.outputs.path }}') bytes"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""Shared helpers for Meowrch migration scripts.
+
+Full migrations get the unpacked release tree and may copy ``home/`` from it.
+Light migrations get only the script itself, so they inline these helpers
+instead of importing this module; keep both copies in sync.
+
+Every migration calls the guards first, never writes the version file, is
+safe to re-run, and prompts only once at the start.
+"""
 
 from __future__ import annotations
 
@@ -129,6 +138,33 @@ class PackageManager:
             fail(f"Failed to install AUR packages: {', '.join(packages)}")
 
     # ------------------------------------------------------------------
+    # Remove
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def remove_pacman(
+        cls,
+        packages: list[str],
+        *,
+        title: str = "Removing pacman packages",
+        recursive: bool = True,
+    ) -> None:
+        """Remove pacman packages (``pacman -Rns`` by default).
+
+        Warns on failure but does *not* abort the migration — removal is a
+        cleanup step, not a hard requirement.
+        """
+        if not packages:
+            return
+        flags = ["-Rns"] if recursive else ["-R"]
+        rc = cls._run(
+            ["sudo", "pacman", *flags, "--noconfirm", *packages],
+            title=title,
+        )
+        if rc != 0:
+            warn(f"Failed to remove: {', '.join(packages)} (continuing).")
+
+    # ------------------------------------------------------------------
     # Full upgrade
     # ------------------------------------------------------------------
 
@@ -214,11 +250,14 @@ def check_meowrch_tools_updated() -> None:
         # Format: "meowrch-tools 1.0.0 -> 1.1.0"
         parts = outdated_info.split()
         available_version = parts[-1] if len(parts) >= 4 else "a newer version"
+        # meowrch-tools is only published on the AUR, so `pacman -S` cannot
+        # install it — point at the AUR helper the user actually has.
+        helper = PackageManager.detect_aur_helper() or "yay"
         fail(
             f"meowrch-tools is outdated "
             f"(installed: {installed_version}, available: {available_version}).\n"
             f"Update it first, then retry the migration:\n"
-            f"  sudo pacman -S meowrch-tools\n"
+            f"  {helper} -S meowrch-tools\n"
             f"  update-meowrch update"
         )
 
@@ -270,7 +309,15 @@ class GitHubSync:
             fail(
                 f"Invalid tracked path (must start with 'home/'): {repo_rel_path}"
             )
-        return Path.home() / path.relative_to("home")
+        home = Path.home()
+        target = home / path.relative_to("home")
+        # "home/../etc/passwd" satisfies the prefix check but resolves outside
+        # the home directory. Resolve before writing anything.
+        try:
+            target.resolve().relative_to(home.resolve())
+        except ValueError:
+            fail(f"Tracked path escapes the home directory: {repo_rel_path}")
+        return target
 
     # ------------------------------------------------------------------
     # Network
