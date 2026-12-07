@@ -45,7 +45,10 @@ BASE = Packages(
 		bspwm_packages=[
 			"xorg-server", "bspwm", "sxhkd", "xorg-xinit", "xclip", "feh", 
 			"wmname", "polybar", "xorg-xrandr", "xsettingsd", "clipnotify",
-            "dunst", "xorg-xsetroot", "picom", "maim"
+            "dunst", "xorg-xsetroot", "picom", "maim",
+            # quickshell.sh reads _NET_WM_NAME and the screen geometry;
+            # mewline-qs requires both on bspwm.
+            "xorg-xprop", "xorg-xdpyinfo"
 		],
 		hyprland_packages=[
 			"hyprland", "waybar", "hyprlock", "awww", "wl-clipboard",

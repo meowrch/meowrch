@@ -128,10 +128,15 @@ class FileSystemManager:
             preserve_if_exists=FileSystemManager.PRESERVE_IF_EXISTS,
         )
 
+        # symlinks=True matters: .local/share/wallpapers/.current.wall is a
+        # symlink to the user's wallpaper. Copying it without that flag writes
+        # through the link and truncates the user's image with the bundled
+        # default.
         shutil.copytree(
             src=Path("./home/.local"),
             dst=home / ".local",
             dirs_exist_ok=True,
+            symlinks=True,
         )
         shutil.copytree(
             src=Path("./home/.gnome2"),

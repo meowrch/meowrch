@@ -19,7 +19,9 @@
         "dunst",
         "xorg-xsetroot",
         "picom",
-        "maim"
+        "maim",
+        "xorg-xprop",
+        "xorg-xdpyinfo"
       ],
       "aur": [
         "xkb-switch",

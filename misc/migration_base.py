@@ -325,21 +325,29 @@ class GitHubSync:
     # ------------------------------------------------------------------
 
     def _fetch_bytes(self, repo_rel_path: str) -> bytes:
-        url = (
-            f"https://raw.githubusercontent.com/{self.repo}"
-            f"/refs/tags/{self.tag}/{repo_rel_path}"
-        )
-        req = Request(
-            url,
-            headers={"User-Agent": f"{self._USER_AGENT_PREFIX}/{self.tag}"},
-        )
-        try:
-            with urlopen(req, timeout=25) as resp:
-                return resp.read()
-        except HTTPError as exc:
-            raise RuntimeError(f"{url} → HTTP {exc.code}") from exc
-        except URLError as exc:
-            raise RuntimeError(f"{url} → {exc.reason}") from exc
+        # Accept both "4.2.0" and "v4.2.0": the release workflow tolerates the
+        # prefix, so a mistyped tag must not turn every fetch into a 404.
+        last_error = ""
+        for tag in (self.tag, f"v{self.tag}"):
+            url = (
+                f"https://raw.githubusercontent.com/{self.repo}"
+                f"/refs/tags/{tag}/{repo_rel_path}"
+            )
+            req = Request(
+                url,
+                headers={"User-Agent": f"{self._USER_AGENT_PREFIX}/{tag}"},
+            )
+            try:
+                with urlopen(req, timeout=25) as resp:
+                    return resp.read()
+            except HTTPError as exc:
+                last_error = f"{url} → HTTP {exc.code}"
+                if exc.code != 404:
+                    break
+            except URLError as exc:
+                last_error = f"{url} → {exc.reason}"
+                break
+        raise RuntimeError(last_error or "unknown error")
 
     # ------------------------------------------------------------------
     # Public API

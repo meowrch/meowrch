@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import traceback
 from pathlib import Path
@@ -124,6 +125,7 @@ class Builder:
 
             self.daemons_setting()
             PostInstallation.apply(self.build_options)
+            self.apply_default_theme()
             self.record_components()
 
             self._remove_installation_marker()

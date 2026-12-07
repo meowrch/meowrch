@@ -187,13 +187,22 @@ get_next_bar() {
 
 get_current_bar() {
     if [[ -f "$FLAG_FILE" ]]; then
-        cat "$FLAG_FILE"
-    else
-        local first_bar
-        first_bar=$(echo "${WM_BARS[$WM]}" | awk '{print $1}')
-        echo "$first_bar" > "$FLAG_FILE"
-        echo "$first_bar"
+        local cached
+        cached=$(cat "$FLAG_FILE")
+        # A cached name from an older Meowrch may no longer exist (4.1.1 stored
+        # "mewline"/"mewline-bspwm"). Fall back to the WM's default bar instead
+        # of failing every login until the user finds the toggle keybind.
+        if [[ -n "${BAR_CMD[$cached]+x}" ]]; then
+            echo "$cached"
+            return 0
+        fi
+        rm -f "$FLAG_FILE"
     fi
+
+    local first_bar
+    first_bar=$(echo "${WM_BARS[$WM]}" | awk '{print $1}')
+    echo "$first_bar" > "$FLAG_FILE"
+    echo "$first_bar"
 }
 
 # ---------- Core actions ----------

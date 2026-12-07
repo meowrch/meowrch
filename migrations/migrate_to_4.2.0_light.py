@@ -17,6 +17,7 @@ import shutil
 import stat
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -232,21 +233,30 @@ class GitHubSync:
         return target
 
     def _fetch_bytes(self, repo_rel_path: str) -> bytes:
-        url = (
-            f"https://raw.githubusercontent.com/{self.repo}"
-            f"/refs/tags/{self.tag}/{repo_rel_path}"
-        )
-        req = Request(
-            url,
-            headers={"User-Agent": f"{self._USER_AGENT_PREFIX}/{self.tag}"},
-        )
-        try:
-            with urlopen(req, timeout=25) as resp:
-                return resp.read()
-        except HTTPError as exc:
-            raise RuntimeError(f"{url} → HTTP {exc.code}") from exc
-        except URLError as exc:
-            raise RuntimeError(f"{url} → {exc.reason}") from exc
+        # Tags in this repository have no "v" prefix, but a maintainer can cut
+        # one by accident and the release workflow accepts both forms. Try the
+        # plain tag first, then the prefixed one, instead of failing every fetch.
+        last_error = ""
+        for tag in (self.tag, f"v{self.tag}"):
+            url = (
+                f"https://raw.githubusercontent.com/{self.repo}"
+                f"/refs/tags/{tag}/{repo_rel_path}"
+            )
+            req = Request(
+                url,
+                headers={"User-Agent": f"{self._USER_AGENT_PREFIX}/{tag}"},
+            )
+            try:
+                with urlopen(req, timeout=25) as resp:
+                    return resp.read()
+            except HTTPError as exc:
+                last_error = f"{url} → HTTP {exc.code}"
+                if exc.code != 404:
+                    break
+            except URLError as exc:
+                last_error = f"{url} → {exc.reason}"
+                break
+        raise RuntimeError(last_error or "unknown error")
 
     def fetch_file(self, repo_rel_path: str) -> bytes:
         try:
@@ -426,7 +436,8 @@ def step_consent_gate() -> None:
     print(
         "\n==================== Meowrch 4.1.1 -> 4.2.0 ====================\n"
         "This migration will:\n"
-        "  * Back up ~/.config and the pawlette theme state (done by the updater).\n"
+        "  * Back up ~/.config to ~/.local/state/meowrch/backups/\n"
+        "      (if the updater did not already do it).\n"
         "  * Install socat and the Wallpaper Engine / video backends\n"
         "      (mpv, mpvpaper, linux-wallpaperengine-git, neowall-bin, xwinwrap-git)\n"
         "  * Install quickshell, mewline-qs and xdotool for the new bar.\n"
@@ -468,12 +479,32 @@ def step_packages() -> None:
     )
 
 
+def step_system_upgrade() -> None:
+    """Full upgrade before touching anything else.
+
+    The steps below use `pacman -Sy` and AUR builds; on a system that has not
+    been upgraded in months that is a partial upgrade, which is how Arch systems
+    break. Do it explicitly and keep the version untouched if it fails.
+    """
+    info("Running a full system upgrade first (pacman -Syu)...")
+    PackageManager.update_all_pacman()
+
+
 def step_remove_old_bar() -> None:
-    """Drop the Python Mewline package; 4.2 uses mewline-qs instead."""
+    """Drop the Python Mewline package; 4.2 uses mewline-qs instead.
+
+    Plain -R, not -Rns: mewline pulls in ddcutil, tesseract, slop and friends,
+    several of which mewline-qs still calls (brightness, OCR, screen recording).
+    Removing its orphaned dependencies would silently kill those features.
+    """
     if not PackageManager.is_installed("mewline"):
         info("mewline (legacy) is not installed — nothing to remove.")
         return
-    PackageManager.remove_pacman(["mewline"], title="Removing legacy mewline")
+    PackageManager.remove_pacman(
+        ["mewline"],
+        title="Removing legacy mewline",
+        recursive=False,
+    )
 
 
 def step_delete_obsolete() -> None:
@@ -510,10 +541,59 @@ def step_permissions() -> None:
             path.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def step_refresh_icon_cache() -> None:
+def step_refresh_caches() -> None:
+    """Drop caches that hold names from 4.1.1.
+
+    * icon-theme.cache: stale theme cache from the old icon set.
+    * ~/.cache/meowrch/current_bar_<wm>: toggle-bar stored the active bar name
+      there. 4.1.1 wrote "mewline" / "mewline-bspwm"; 4.2 knows only
+      "quickshell", "waybar" and "polybar", so the cached value makes the bar
+      fail to start at every login. toggle-bar.sh also self-heals now, but the
+      migration should not leave the bad value behind.
+    """
     cache = _home() / ".cache" / "icon-theme.cache"
     if cache.exists():
         cache.unlink()
+
+    bar_cache = _home() / ".cache" / "meowrch"
+    if bar_cache.is_dir():
+        for stale in bar_cache.glob("current_bar_*"):
+            stale.unlink()
+            info(f"Cleared stale bar cache {stale.name}")
+
+
+def step_backup_config() -> None:
+    """Make a restore point when the updater did not.
+
+    The updater snapshots ~/.config before running a migration, but a user who
+    has not updated meowrch-tools yet is running one that does not. The consent
+    text promises a backup, so make sure one exists.
+    """
+    if os.environ.get("MEOWRCH_UPDATE_BACKUP"):
+        # The updater told us where its snapshot is.
+        info(f"Pre-migration backup: {os.environ['MEOWRCH_UPDATE_BACKUP']}")
+        return
+
+    home = _home()
+    config_dir = home / ".config"
+    if not config_dir.is_dir():
+        return
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = home / ".local" / "state" / "meowrch" / "backups" / f"pre-{MIGRATION_TAG}-{stamp}.tar.gz"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    info(f"No backup reported by the updater; creating {target}...")
+    rc = subprocess.run(
+        ["tar", "-C", str(home), "-czf", str(target), ".config"],
+        capture_output=True, text=True,
+    )
+    if rc.returncode not in (0, 1) or not target.is_file():
+        fail(
+            "Could not create a backup of ~/.config, and none was made by the "
+            "updater. Free some disk space and retry, or set "
+            "MEOWRCH_SKIP_BACKUP=1 if you have your own backup."
+        )
+    info(f"Backup written to {target}")
 
 
 def step_seed_new_userprefs() -> None:
@@ -566,10 +646,16 @@ def step_render_templates() -> None:
         warn("pawlette not found — run `pawlette render` after installing it.")
         return
     info("Rendering pawlette templates...")
-    proc = subprocess.run(
-        ["pawlette", "render"],
-        capture_output=True, text=True, timeout=240,
-    )
+    try:
+        proc = subprocess.run(
+            ["pawlette", "render"],
+            capture_output=True, text=True, timeout=240,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        # A timeout or a missing binary must not invalidate the 64 files that
+        # were already written: warn, keep going, and let the user rerun.
+        warn(f"`pawlette render` could not run ({error}); rerun it manually.")
+        return
     if proc.returncode != 0:
         warn(
             "`pawlette render` failed (rc="
@@ -577,6 +663,44 @@ def step_render_templates() -> None:
         )
         return
     info("Templates rendered.")
+
+
+def step_install_vscode_theme() -> None:
+    """Publish the 1.2.0 theme so the vscode pawlette plugin can install it.
+
+    The plugin looks for a VSIX in ~/.local/share/meowrch/vscode and does nothing
+    when it is absent. Only the installer used to place it there, so an upgraded
+    machine kept the 4.1 theme without any error.
+    """
+    home = _home()
+    target_dir = home / ".local" / "share" / "meowrch" / "vscode"
+    gh = GitHubSync(repo=REPO, tag=MIGRATION_TAG)
+    try:
+        content = gh.fetch_file("misc/meowrch-theme-1.2.0.vsix")
+    except SystemExit:
+        warn("Could not download the VS Code theme; skipping its installation.")
+        return
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / "meowrch-theme-1.2.0.vsix"
+    target.write_bytes(content)
+    info(f"VS Code theme published to {target}")
+
+    installed = []
+    for cli in ("code", "code-insiders", "codium", "code-oss", "cursor", "windsurf"):
+        if not shutil.which(cli):
+            continue
+        proc = subprocess.run(
+            [cli, "--install-extension", str(target), "--force"],
+            capture_output=True, text=True,
+        )
+        if proc.returncode == 0:
+            installed.append(cli)
+        else:
+            warn(f"{cli} could not install the theme; run it manually later.")
+
+    if installed:
+        info(f"Theme installed into: {', '.join(installed)}")
 
 
 def step_finish() -> None:
@@ -594,7 +718,8 @@ def step_finish() -> None:
         "\n"
         "NEXT: log out and back in so the compositor picks up the new Lua\n"
         "      modules, the bar and the wallpaper daemon start cleanly.\n"
-        "      Check Desktop Mode in the power menu once you are back.\n"
+        "      Desktop Mode (Super+F11) needs Hyprbars built first:\n"
+        "          meowrch-hyprbars build\n"
         "==========================================================================\n",
         file=sys.stderr,
     )
@@ -606,17 +731,20 @@ def main() -> None:
 
     info(f"Starting light migration to Meowrch {MIGRATION_TAG}")
 
-    step_consent_gate()      # 1. say what happens, ask once
-    step_packages()          # 2. new packages
-    step_remove_old_bar()    # 3. drop the Python mewline
-    step_delete_obsolete()   # 4. remove files 4.2 no longer ships
-    step_sync_configs()      # 5. fetch the 4.2.0 configs
-    step_seed_new_userprefs()  # 6. default Niri userprefs if absent
-    step_permissions()       # 7. restore the executable bit
-    step_refresh_icon_cache()  # 8. drop a stale icon cache
-    step_render_templates()  # 9. render the new .pawlette files
-    step_check_wallpaper()   # 10. verify the wallpaper fallback
-    step_finish()            # 11. tell the user what to do next
+    step_consent_gate()        # 1. say what happens, ask once
+    step_backup_config()       # 2. restore point, if the updater made none
+    step_system_upgrade()      # 3. full -Syu before anything else
+    step_packages()            # 4. new packages
+    step_remove_old_bar()      # 5. drop the Python mewline
+    step_delete_obsolete()     # 6. remove files 4.2 no longer ships
+    step_sync_configs()        # 7. fetch the 4.2.0 configs
+    step_seed_new_userprefs()  # 8. default Niri userprefs if absent
+    step_permissions()         # 9. restore the executable bit
+    step_refresh_caches()      # 10. drop caches holding 4.1.1 names
+    step_render_templates()    # 11. render the new .pawlette files
+    step_check_wallpaper()     # 12. verify the wallpaper fallback
+    step_install_vscode_theme()  # 13. publish the 1.2.0 editor theme
+    step_finish()              # 14. tell the user what to do next
 
     info(f"Migration to {MIGRATION_TAG} complete.")
 

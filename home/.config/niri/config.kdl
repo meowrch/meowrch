@@ -6,7 +6,9 @@
 // Includes are positional: later files override earlier ones.
 // See https://niri-wm.github.io/niri/Configuration%3A-Include.html
 
-include "theme.kdl"
+// Optional: niri refuses to start when an include target is missing, and
+// theme.kdl exists only after pawlette has rendered it.
+include optional=true "theme.kdl"
 
 include "default/input.kdl"
 include "default/workspaces.kdl"
