@@ -4,6 +4,9 @@ qs_dir=$(sh "$HOME/.local/bin/mewline-qs-dir.sh") || exit 1
 integration=${qs_dir%/}/../hyprland
 helper=$integration/mewline-hyprbars
 if [ -r "$integration/desktop-mode.lua" ] && [ -f "$helper" ] && [ -x "$helper" ]; then
+    # Run it through its own interpreter: the helper is a shell wrapper in some
+    # releases and a Python script in others, so naming an interpreter here
+    # breaks whichever release does not match.
     exec "$helper" "$@"
 fi
 

@@ -213,7 +213,10 @@ class Builder:
         try:
             artifact = MewlineManager.build_hyprbars()
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-            logger.warning(f"Hyprbars build failed; Hyprland will still work without Desktop Mode: {error}")
+            logger.warning(
+                "Hyprbars build failed; Hyprland still works without Desktop Mode. "
+                f"Retry later with 'meowrch-hyprbars build': {error}"
+            )
         else:
             logger.success(f"Hyprbars staged at {artifact} (not loaded)")
 

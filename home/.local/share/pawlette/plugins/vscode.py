@@ -51,7 +51,11 @@ EDITORS = {
     "windsurf": ("~/.codeium/windsurf/extensions",),
 }
 
-INSTALL_TIMEOUT = 120
+# pawlette terminates plugins after 30 seconds. A cold `--install-extension`
+# in a slow fork can take longer, and being killed mid-install leaves a partial
+# extension directory — so the install is detached instead of racing the limit.
+INSTALL_TIMEOUT = 300
+MIN_PLUGIN_BUDGET = 5
 
 
 def _env(name: str, default: str = "") -> str:
@@ -113,25 +117,26 @@ def _editor_clis(configured: str) -> list[str]:
 
 
 def install(cli: str, vsix: Path) -> bool:
-    try:
-        result = subprocess.run(
-            [cli, "--install-extension", str(vsix), "--force"],
-            capture_output=True,
-            text=True,
-            timeout=INSTALL_TIMEOUT,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        log.warning("%s: could not run the installer: %s", cli, exc)
-        return False
+    """Start the install in the background and report whether it was launched.
 
-    if result.returncode != 0:
-        detail = (result.stderr or result.stdout).strip().splitlines()
-        log.warning(
-            "%s: install failed%s",
-            cli,
-            f": {detail[-1]}" if detail else "",
+    The editor CLI keeps running after this plugin exits, which is what we want:
+    the theme appears in the next editor start either way, and a slow install
+    cannot be killed by the plugin timeout.
+    """
+    try:
+        logfile = Path(os.environ.get("TMPDIR", "/tmp")) / f"meowrch-vscode-{cli}.log"
+        handle = open(logfile, "ab")
+        subprocess.Popen(
+            [cli, "--install-extension", str(vsix), "--force"],
+            stdin=subprocess.DEVNULL,
+            stdout=handle,
+            stderr=handle,
+            start_new_session=True,
         )
+    except (OSError, ValueError) as exc:
+        log.warning("%s: could not start the installer: %s", cli, exc)
         return False
+    log.info("%s: theme install started in the background (%s)", cli, logfile)
     return True
 
 
