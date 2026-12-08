@@ -44,11 +44,12 @@ _STYLE_COLOR_RE = re.compile(
     re.IGNORECASE,
 )
 
-_INDEX_THEME = """\
+_GENERATED_THEME_MARKER = "Comment=Tela folders recolored by pawlette (body=bg_alt, outline=accent)"
+_INDEX_THEME = f"""\
 [Icon Theme]
-Name={name}
-Comment=Tela folders recolored by pawlette (body=bg_alt, outline=accent)
-Inherits={parent}
+Name={{name}}
+{_GENERATED_THEME_MARKER}
+Inherits={{parent}}
 Example=folder
 Directories=scalable/places
 
@@ -164,20 +165,32 @@ def _icon_search_dirs() -> list[Path]:
     return dirs
 
 
-def _find_tela_parents() -> list[Path]:
+def _find_tela_parents(theme_dir: Path) -> list[Path]:
+    output = theme_dir.resolve()
     seen: set[str] = set()
     out: list[Path] = []
     for base in _icon_search_dirs():
         if not base.is_dir():
             continue
         for d in sorted(base.iterdir()):
-            if not d.is_dir() or d.name in seen:
+            if not d.name.startswith("Tela") or d.name == theme_dir.name or d.name in seen:
                 continue
-            if d.name.startswith("Tela") and (d / "index.theme").is_file():
-                # Must expose a classic default-folder source we can recolor.
-                if (d / "scalable" / "places" / "default-folder.svg").is_file():
-                    seen.add(d.name)
-                    out.append(d)
+            index = d / "index.theme"
+            places = d / "scalable" / "places"
+            # Must expose a classic default-folder source we can recolor.
+            if not index.is_file() or not (places / "default-folder.svg").is_file():
+                continue
+            if d.resolve().is_relative_to(output) or places.resolve().is_relative_to(output):
+                continue
+            # Older or renamed outputs use this same exact index.theme marker.
+            try:
+                lines = index.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            if _GENERATED_THEME_MARKER in lines:
+                continue
+            seen.add(d.name)
+            out.append(d)
     return out
 
 
@@ -196,40 +209,33 @@ def _current_gtk_icon_theme() -> str | None:
     return r.stdout.strip().strip("'\"")
 
 
-def _resolve_parent(cfg_parent: str, theme_name: str = "") -> Path | None:
-    """Pick the Tela theme to recolor and inherit from.
-
-    The generated theme must never be its own parent: it is rebuilt with
-    ``shutil.rmtree``, so choosing it deletes the source it was meant to read
-    and leaves an empty theme behind (which is what made the icon theme look
-    randomly broken — every icon fell back to Adwaita, or to nothing at all).
-    """
-    parents = _find_tela_parents()
+def _resolve_parent(cfg_parent: str, theme_dir: Path) -> Path | None:
+    """Prefer the configured original, then the active original, then a fallback."""
+    parents = _find_tela_parents(theme_dir)
     if not parents:
         return None
     if cfg_parent:
         for p in parents:
-            if p.name == cfg_parent and p.name != theme_name:
+            if p.name == cfg_parent:
                 return p
     current = _current_gtk_icon_theme()
-    if current and current != theme_name:
+    if current:
         for p in parents:
             if p.name == current:
                 return p
     # Prefer the plain (non -light/-dark) variant of whatever was installed.
-    candidates = [p for p in parents if p.name != theme_name]
-    plain = [p for p in candidates if not p.name.endswith(("-light", "-dark"))]
-    return (plain or candidates or parents)[0]
+    plain = [p for p in parents if not p.name.endswith(("-light", "-dark"))]
+    return (plain or parents)[0]
 
 
 def _resolve_source(cfg_source: str, parent: Path | None) -> Path | None:
     if cfg_source:
         p = _expand(cfg_source)
-        return p if p.is_dir() else None
-    if parent is not None:
+    elif parent is not None:
         p = parent / "scalable" / "places"
-        return p if p.is_dir() else None
-    return None
+    else:
+        return None
+    return p.resolve() if p.is_dir() else None
 
 
 def _resolves_to_default(name: str, src_dir: Path) -> bool:
@@ -400,11 +406,12 @@ def main() -> int:
     do_set = _bool_env("PAWLETTE_PLUGIN_SET_GTK_THEME", True)
     do_configs = _bool_env("PAWLETTE_PLUGIN_UPDATE_GTK_CONFIGS", True)
 
-    parent = _resolve_parent(cfg_parent, theme_name)
+    theme_dir = icons_dir / theme_name
+    parent = _resolve_parent(cfg_parent, theme_dir)
     parent_name = (parent.name if parent else cfg_parent) or "Tela-circle"
 
     source_dir = _resolve_source(cfg_source, parent)
-    if source_dir is None or not source_dir.is_dir():
+    if source_dir is None or source_dir.is_relative_to(theme_dir.resolve()):
         log.warning(
             "No Tela source found. Install a Tela icon theme "
             "(e.g. ./Tela-circle-icon-theme/install.sh dracula) or set "
@@ -417,14 +424,8 @@ def main() -> int:
         log.warning("No default-*.svg folder icons found in %s. Skipping.", source_dir)
         return 0
 
-    theme_dir = icons_dir / theme_name
-    places_dir = theme_dir / "scalable" / "places"
-    if theme_dir.exists():
-        shutil.rmtree(theme_dir)
-    places_dir.mkdir(parents=True, exist_ok=True)
-
-    # 1) Recolored real default-*.svg files.
-    written = 0
+    # 1) Recolor real default-*.svg files before replacing the existing theme.
+    recolored: list[tuple[str, str]] = []
     skipped = 0
     for stem in stems:
         src = source_dir / f"{stem}.svg"
@@ -436,8 +437,19 @@ def main() -> int:
             skipped += 1
             log.debug("skip (not a two-tone Tela folder): %s", src.name)
             continue
+        recolored.append((stem, out))
+    if not recolored:
+        log.warning("No recolorable Tela folder icons found in %s. Skipping.", source_dir)
+        return 0
+
+    places_dir = theme_dir / "scalable" / "places"
+    if theme_dir.is_symlink():
+        theme_dir.unlink()
+    elif theme_dir.exists():
+        shutil.rmtree(theme_dir)
+    places_dir.mkdir(parents=True, exist_ok=True)
+    for stem, out in recolored:
         (places_dir / f"{stem}.svg").write_text(out, encoding="utf-8")
-        written += 1
 
     # 2) Copy alias symlinks whose chain resolves to one of our default-*.svg
     #    (e.g. folder.svg -> default-folder.svg, folder-home.svg -> user-home.svg
@@ -467,14 +479,11 @@ def main() -> int:
     log.info(
         "Recolored %d folder icon(s), %d alias(es) -> %s "
         "(inherit %s, body=%s, outline=%s)",
-        written, aliases, theme_dir, parent_name, body_hex, accent_hex,
+        len(recolored), aliases, theme_dir, parent_name, body_hex, accent_hex,
     )
     if skipped:
         log.debug("Skipped %d source icon(s) (missing or not recolorable).", skipped)
 
-    if written == 0:
-        log.warning("No icons were recolored — override theme is empty.")
-        return 0
     if do_set:
         _set_gsettings_icon_theme(theme_name)
     if do_configs:

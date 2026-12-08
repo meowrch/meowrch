@@ -57,19 +57,13 @@ listview {
 
 element {
     enabled:                     true;
-    orientation:                 horizontal;
+    orientation:                 vertical;
     spacing:                     0px;
     padding:                     10px;
     border-radius:               20px;
     cursor:                      default;
     background-color:            transparent;
     text-color:                  @main-fg;
-}
-
-@media(max-aspect-ratio: 1.8) {
-    element {
-        orientation:             vertical;
-    }
 }
 
 element selected.normal {
