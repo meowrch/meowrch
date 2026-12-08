@@ -114,19 +114,30 @@ format-background = ${colors.sbg}
 ; ==========================================================
 
 [module/cpu]
-type = custom/script
-exec = "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --cpu --normal-color "{{color_magenta | lighten 10}}" --critical-color "{{color_red}}""
-click-left = "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --cpu --click"
-format = "<label>  "
+type = internal/cpu
 interval = 2
+warn-percentage = 90
+format = "<label>  "
 format-background = ${colors.sbg}
+format-warn = "<label-warn>  "
+format-warn-background = ${colors.sbg}
+label = "%{A1:kitty -e btop:}󰍛 %percentage%%%{A}"
+label-foreground = {{color_magenta | lighten 10}}
+label-warn = ${self.label}
+label-warn-foreground = ${colors.red}
 
 [module/ram]
-type = custom/script
-exec = "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --ram --normal-color "{{ansi_color11}}" --critical-color "{{color_red}}""
-format = "<label>  "
+type = internal/memory
 interval = 2
+warn-percentage = 90
+format = "<label>  "
 format-background = ${colors.sbg}
+format-warn = "<label-warn>  "
+format-warn-background = ${colors.sbg}
+label = "󰘚 %gb_used%"
+label-foreground = {{ansi_color11}}
+label-warn = ${self.label}
+label-warn-foreground = ${colors.red}
 
 [module/gpu]
 type = custom/script
