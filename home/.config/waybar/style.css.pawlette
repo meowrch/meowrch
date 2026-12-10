@@ -165,6 +165,19 @@ tooltip {
 	padding: 0px 20px 0px 20px;
 }
 
+#cpu {
+    color: {{color_primary}};
+}
+
+#memory {
+    color: {{color_yellow}};
+}
+
+#cpu.warning,
+#memory.warning {
+    color: {{color_red}};
+}
+
 #system-levels {
 	background: @main-bg;
 	border-radius: 20px;

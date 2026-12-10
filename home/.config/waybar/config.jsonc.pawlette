@@ -30,8 +30,8 @@
     "group/system-info": {
 		"orientation": "horizontal",
 		"modules": [
-			"custom/cpu",
-			"custom/ram",
+			"cpu",
+			"memory",
 			"custom/gpu"
 		]
 	},
@@ -95,22 +95,20 @@
 
     //==> Middle Modules
     ///////////////////////////////////////////////////////////////
-    "custom/cpu": {
-		"exec": "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --cpu --normal-color \"{{color_primary}}\" --critical-color \"{{color_red}}\" | cat",
-		"on-click": "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --cpu --click",
-		"return-type": "json",
-		"format": "{}  ",
+    "cpu": {
+		"format": "󰍛 {usage}%  ",
 		"rotate": 0,
 		"interval": 2,
-		"tooltip": true
+		"tooltip": true,
+		"states": {"warning": 90},
+		"on-click": "kitty -e btop"
 	},
-	"custom/ram": {
-		"exec": "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --ram --normal-color \"{{color_yellow}}\" --critical-color \"{{color_red}}\" | cat",
-		"return-type": "json",
-		"format": "{}  ",
+	"memory": {
+		"format": "󰘚 {used:.2f} GiB  ",
 		"rotate": 0,
 		"interval": 2,
-		"tooltip": true
+		"tooltip": true,
+		"states": {"warning": 90}
 	},
 	"custom/gpu": {
 		"exec": "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --gpu --normal-color \"{{color_primary | lighten 10}}\" --critical-color \"{{color_red}}\" | cat",
