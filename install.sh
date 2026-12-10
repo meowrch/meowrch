@@ -48,8 +48,6 @@ declare -a packages=(
 	"inquirer"
 	"loguru"
 	"psutil"
-	"gputil"
-	"pyamdgpuinfo"
 	"colorama"
 )
 
