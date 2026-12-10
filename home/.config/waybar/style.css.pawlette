@@ -7,6 +7,19 @@ if you edit the file ~/.config/waybar/style.css.pawlette
 @define-color bar-bg alpha({{color_bg}}, 0);
 @define-color main-bg alpha({{color_bg}}, 0.8);
 @define-color main-fg {{color_text}};
+
+/* Stable status hues tinted by the light/dark theme's foreground. */
+@define-color status-bg alpha({{color_bg}}, 0.94);
+@define-color status-success mix(@main-fg, #287d30, 0.45);
+@define-color status-warning mix(@main-fg, #8c650f, 0.45);
+@define-color status-error mix(@main-fg, #b94b32, 0.45);
+@define-color status-info mix(@main-fg, #355fb4, 0.45);
+
+/* Keep ordinary accents distinct even when wallpaper accents are similar. */
+@define-color accent-metrics mix(@main-fg, shade({{color_primary}}, 0.78), 0.45);
+@define-color accent-utility mix(@main-fg, shade({{ansi_color2}}, 0.78), 0.45);
+@define-color accent-audio mix(@main-fg, shade({{color_secondary}}, 0.78), 0.45);
+
 @define-color wb-act-bg alpha({{color_primary}}, 0.9);
 @define-color wb-act-fg alpha({{color_bg}}, 0.7);
 @define-color wb-hvr-bg alpha({{color_selection_bg}}, 0.4);
@@ -109,13 +122,13 @@ tooltip {
     padding-left: 3px;
     padding-right: 3px;
     margin-right: 0px;
-    color: @wb-color;
+    color: @main-fg;
     animation: tb_normal 20s ease-in-out 1;
 }
 
 #taskbar button.active {
     background: @wb-act-bg;
-    color: @wb-act-color;
+    color: @wb-act-fg;
     margin-left: 3px;
     padding-left: 12px;
     padding-right: 12px;
@@ -126,7 +139,7 @@ tooltip {
 
 #taskbar button:hover {
     background: @wb-hvr-bg;
-    color: @wb-hvr-color;
+    color: @wb-hvr-fg;
     animation: tb_hover 20s ease-in-out 1;
     transition: all 0.3s cubic-bezier(.55,-0.68,.48,1.682);
 }
@@ -158,38 +171,52 @@ tooltip {
     padding-right: 4px;
 }
 
-#system-info {
-	background: @main-bg;
-	border-radius: 20px;
-	margin: 4px 0px 4px 0px;
-	padding: 0px 20px 0px 20px;
+#system-info,
+#system-levels,
+#control-panel {
+    background: @status-bg;
+    color: @main-fg;
+    border-radius: 20px;
+    margin: 4px 0px 4px 0px;
+    padding: 0px 20px 0px 20px;
 }
 
-#cpu {
-    color: {{color_primary}};
+#cpu,
+#custom-gpu,
+#custom-bluetooth {
+    color: @accent-metrics;
 }
 
-#memory {
-    color: {{color_yellow}};
+#memory,
+#custom-brightness,
+#custom-power {
+    color: @accent-utility;
+}
+
+#custom-volume,
+#custom-microphone,
+#custom-do-not-disturb {
+    color: @accent-audio;
+}
+
+#custom-battery.success {
+    color: @status-success;
 }
 
 #cpu.warning,
-#memory.warning {
-    color: {{color_red}};
+#memory.warning,
+#custom-gpu.warning,
+#custom-battery.warning {
+    color: @status-warning;
 }
 
-#system-levels {
-	background: @main-bg;
-	border-radius: 20px;
-	margin: 4px 0px 4px 0px;
-    padding: 0px 20px 0px 20px;
+#custom-battery.error {
+    color: @status-error;
 }
 
-#control-panel {
-	background: @main-bg;
-	border-radius: 20px;
-	margin: 4px 0px 4px 0px;
-    padding: 0px 20px 0px 20px;
+#custom-battery.info,
+#custom-system-update.info {
+    color: @status-info;
 }
 
 #custom-r_end {

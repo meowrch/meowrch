@@ -97,6 +97,7 @@
     ///////////////////////////////////////////////////////////////
     "cpu": {
 		"format": "󰍛 {usage}%  ",
+		"format-warning": "󰍛 {usage}% !  ",
 		"rotate": 0,
 		"interval": 2,
 		"tooltip": true,
@@ -105,15 +106,17 @@
 	},
 	"memory": {
 		"format": "󰘚 {used:.2f} GiB  ",
+		"format-warning": "󰘚 {used:.2f} GiB !  ",
 		"rotate": 0,
 		"interval": 2,
 		"tooltip": true,
 		"states": {"warning": 90}
 	},
 	"custom/gpu": {
-		"exec": "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --gpu --normal-color \"{{color_primary | lighten 10}}\" --critical-color \"{{color_red}}\" | cat",
+		"exec": "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --gpu --waybar-json",
 		"on-click": "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --gpu --click",
 		"return-type": "json",
+		"escape": true,
 		"format": "{}",
 		"rotate": 0,
 		"interval": 2,
@@ -134,8 +137,8 @@
             "on-click-right": "mode",
             "format": {
                 "months": "<span color='{{color_text}}'><b>{}</b></span>",
-                "weekdays": "<span color='{{color_yellow}}'><b>{}</b></span>",
-                "today": "<span color='{{color_red}}'><b>{}</b></span>"
+                "weekdays": "<b>{}</b>",
+                "today": "<b><u>{}</u></b>"
             }
         },
         "actions": {
@@ -155,16 +158,17 @@
         }
     },
     "custom/battery": {
-        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/battery.sh --status --discharged-color \"{{color_red}}\" --charged-color \"{{color_green}}\" | cat",
-        "return-type": "raw",
+        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/battery.sh --waybar-json",
+        "return-type": "json",
 	    "format": "{}  ",
         "interval": 3,
 	    "rotate": 0,
 	    "on-click": "sh ${XDG_BIN_HOME:-$HOME/bin}/battery.sh --notify",
         "tooltip": false
     },
+    // Strip color-only spans from these raw helpers so GTK can tint the labels.
     "custom/brightness": {
-        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --status --color \"{{color_blue}}\" | cat",
+        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --status --color \"{{color_text}}\" | sed -E 's@^<span color=\"[^\"]*\">([^<>]*)</span>$@\\1@'",
         "return-type": "raw",
         "format": "{}  ",
         "interval": 1,
@@ -176,7 +180,7 @@
         "tooltip": false
     },
 	"custom/volume": {
-        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --status --disabled-color \"{{color_red}}\" --enabled-color \"{{color_green}}\" | cat",
+        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --status --disabled-color \"{{color_text}}\" --enabled-color \"{{color_text}}\" | sed -E 's@^<span color=\"[^\"]*\">([^<>]*)</span>$@\\1@'",
         "return-type": "raw",
 	    "format": "{}  ",
         "interval": 1,
@@ -188,7 +192,7 @@
         "tooltip": false
 	},
     "custom/microphone": {
-        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --status --disabled-color \"{{color_red}}\" --enabled-color \"{{color_green}}\" | cat",
+        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --status --disabled-color \"{{color_text}}\" --enabled-color \"{{color_text}}\" | sed -E 's@^<span color=\"[^\"]*\">([^<>]*)</span>$@\\1@'",
         "return-type": "raw",
 	    "format": "{}",
         "interval": 1,
@@ -220,8 +224,8 @@
         "interval": 2
     },
     "custom/system-update": {
-        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/system-update.sh --status --unupdated-color \"{{color_yellow}}\" --updated-color \"{{color_green}}\" | cat",
-        "return-type": "raw",
+        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/system-update.sh --waybar-json",
+        "return-type": "json",
         "format": "{} ",
         "rotate": 0,
         "on-click": "CHECKUPDATES_DB=\"/tmp/checkup-db-${UID}-$$\" sh ${XDG_BIN_HOME:-$HOME/bin}/system-update.sh",
@@ -229,7 +233,7 @@
         "tooltip": false
     },
     "custom/do-not-disturb": {
-        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/do-not-disturb.sh --status --disabled-color \"{{color_red}}\" --enabled-color \"{{color_green}}\" | cat",
+        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/do-not-disturb.sh --status --disabled-color \"{{color_text}}\" --enabled-color \"{{color_text}}\" | sed -E 's@^<span color=\"[^\"]*\">([^<>]*)</span>$@\\1@'",
         "return-type": "raw",
         "format": "{} ",
         "interval": 1,
@@ -238,14 +242,14 @@
         "tooltip": false
     },
     "custom/bluetooth": {
-        "format": "<span color=\"{{color_blue}}\">󰂯  </span>",
+        "format": "󰂯  ",
         "interval": 3,
         "rotate": 0,
         "on-click": "blueman-manager",
         "tooltip": false
     },
     "custom/networkmanager": {
-        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/network-manager.sh --status --disabled-color \"{{color_red}}\" --enabled-color \"{{color_green}}\" | cat",
+        "exec": "sh ${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/network-manager.sh --status --disabled-color \"{{color_text}}\" --enabled-color \"{{color_text}}\" | cat",
         "return-type": "raw",
         "format": "{}  ",
         "interval": 3,
@@ -255,7 +259,7 @@
     },
     "custom/power": {
         "on-click": "sh ${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/powermenu.sh",
-        "format": "<span color=\"{{color_red}}\"> </span>",
+        "format": " ",
         "rotate": 0,
         "tooltip": false
     },

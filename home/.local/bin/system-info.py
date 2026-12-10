@@ -418,6 +418,7 @@ def main():
 	parser.add_argument("--ram",  action="store_true")
 	parser.add_argument("--gpu",  action="store_true")
 	parser.add_argument("--click",  action="store_true")
+	parser.add_argument("--waybar-json", action="store_true", help="Emit plain text and a CSS class with --gpu")
 	parser.add_argument("--normal-color", default="#a6e3a1")
 	parser.add_argument("--critical-color", default="#f38ba8")
 
@@ -464,9 +465,15 @@ def main():
 			)
 		else:
 			gpu = get_gpu_info(label_mode=gpu_label_mode)
-			color = args.critical_color if gpu['critical'] else args.normal_color
-			del gpu['critical']
+			critical = gpu.pop("critical")
+			if args.waybar_json:
+				gpu["class"] = "warning" if critical else "neutral"
+				if critical:
+					gpu["text"] += " !"
+				print(json.dumps(gpu))
+				return
 
+			color = args.critical_color if critical else args.normal_color
 			if SESSION_TYPE == "x11":
 				print("%{F" + color + "}" + gpu['text'] + "%{F-}")
 			elif SESSION_TYPE == "wayland":

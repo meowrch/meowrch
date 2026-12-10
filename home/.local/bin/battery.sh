@@ -15,13 +15,15 @@ CHARGING_ICONS=("󰢟 " "󰢜 " "󰂆 " "󰂇 " "󰂈 " "󰢝 " "󰂉 " "󰢞 " 
 SESSION_TYPE="$XDG_SESSION_TYPE"
 DISCHARGED_COLOR=""
 CHARGED_COLOR=""
+declare -A POLYBAR_COLORS=()
 
 # Создаем директорию для флагов, если её нет
 mkdir -p "$FLAG_DIR"
 
 has_battery() {
-    local battery_path=$(upower -e | grep 'BAT')
-    [ -z "$battery_path" ] && return 1 || return 0
+    BATTERY_LIST_STATUS=0
+    BATTERY_PATH=$(set -o pipefail; upower -e | grep 'BAT') || BATTERY_LIST_STATUS=$?
+    [ -n "$BATTERY_PATH" ]
 }
 
 get_battery_charge() {
@@ -41,18 +43,75 @@ notify_battery_time() {
     fi
 }
 
-print_status() {
-    local charge=$(get_battery_charge)
-    local charging_status=$(is_charging)
-    local icon=""
-    local color=""
-    local icon_only=false
+set_polybar_color() {
+    local option=${1#--}
+    POLYBAR_COLORS[${option%-color}]=${2-}
+}
 
-    for arg in "$@"; do
-        if [[ "$arg" == "--icon-only" ]]; then
-            icon_only=true
+print_bar_status() {
+    local status_format=$1 class=$2 output=$3 icon_only=$4
+    if [[ $status_format == waybar-json ]]; then
+        if ! $icon_only; then
+            case "$class" in
+                warning) output+=" !" ;;
+                error) output+=" !!" ;;
+            esac
         fi
-    done
+        printf '{"text":"%s","class":"%s"}\n' "$output" "$class"
+    else
+        local color=${POLYBAR_COLORS[$class]:-} hex='[0123456789ABCDEFabcdef]'
+        if [[ $color =~ ^#(${hex}{3}|${hex}{6}|${hex}{8})$ ]]; then
+            printf '%%{F%s}%s%%{F-}\n' "$color" "$output"
+        else
+            printf '%s\n' "$output"
+        fi
+    fi
+}
+
+print_status() {
+    local icon_only=$1 status_format=$2
+    local charge="" charging_status="" icon="" color="" output=""
+
+    if [[ $status_format != legacy ]]; then
+        # Both bars use one unambiguous snapshot and never output unvalidated UPower text.
+        local info field value rest
+        if [[ $BATTERY_LIST_STATUS == 0 && $BATTERY_PATH != *$'\n'* ]] &&
+            info=$(upower -i "$BATTERY_PATH" 2>/dev/null); then
+            while read -r field value rest; do
+                case "$field" in
+                    present:)
+                        if [[ $value == no ]]; then
+                            print_bar_status "$status_format" neutral "󱟩" "$icon_only"
+                            return
+                        fi
+                        ;;
+                    percentage:)
+                        if [[ -n $charge || -n $rest || ! $value =~ ^(100|[1-9]?[0-9])%$ ]]; then
+                            charge=""
+                            break
+                        fi
+                        charge=${BASH_REMATCH[1]}
+                        ;;
+                    state:)
+                        if [[ -n $charging_status || -n $rest || -z $value ]]; then
+                            charging_status=""
+                            break
+                        fi
+                        charging_status=$value
+                        ;;
+                esac
+            done <<< "$info"
+        fi
+        if [[ -z $charge ]]; then
+            output="󰂎"
+            $icon_only || output+=" N/A"
+            print_bar_status "$status_format" neutral "$output" "$icon_only"
+            return
+        fi
+    else
+        charge=$(get_battery_charge)
+        charging_status=$(is_charging)
+    fi
 
     if [ "$charging_status" == "charging" ]; then
         icon="${CHARGING_ICONS[9]}"
@@ -80,14 +139,27 @@ print_status() {
         esac
     fi
 
-    local output=""
     if $icon_only; then
         output="$icon"
     else
         output="${icon}${charge}%"
     fi
 
-    if [[ -n "$color" ]]; then
+    if [[ $status_format != legacy ]]; then
+        local class=neutral
+        case "$charging_status" in
+            charging) class=info ;;
+            fully-charged) class=success ;;
+            discharging|empty)
+                if (( charge <= 5 )); then
+                    class=error
+                elif [[ $charging_status == discharging ]] && (( charge <= 15 )); then
+                    class=warning
+                fi
+                ;;
+        esac
+        print_bar_status "$status_format" "$class" "$output" "$icon_only"
+    elif [[ -n "$color" ]]; then
         if [[ "$SESSION_TYPE" == "wayland" ]]; then
             echo "<span color=\"$color\">$output</span>"
         elif [[ "$SESSION_TYPE" == "x11" ]]; then
@@ -153,12 +225,26 @@ main() {
     local status_mode=false
     local notify_mode=false
     local icon_only=false
+    local status_format=legacy
     
     while [[ "$#" -gt 0 ]]; do
         case "$1" in
             --status)
                 status_mode=true
                 shift
+                ;;
+            --waybar-json|--polybar-status)
+                status_mode=true
+                status_format=${1#--}
+                shift
+                ;;
+            --neutral-color|--info-color|--success-color|--warning-color|--error-color)
+                # Treat the next argument as a value, never as a flag or markup.
+                set_polybar_color "$1" "${2-}"
+                shift
+                if [[ $# -gt 0 ]]; then
+                    shift
+                fi
                 ;;
             --notify)
                 notify_mode=true
@@ -184,11 +270,7 @@ main() {
     done
 
     if [[ $status_mode == true ]]; then
-        if $icon_only; then
-            print_status --icon-only
-        else
-            print_status
-        fi
+        print_status "$icon_only" "$status_format"
     fi
 
     if [[ $notify_mode == true ]]; then
@@ -196,7 +278,12 @@ main() {
     fi
 
     # Проверяем уведомления о низком заряде
-    check_battery_notifications
+    if [[ $status_format != legacy ]]; then
+        # Keep stdout for the bar status even if the suspend/lock command prints or fails.
+        check_battery_notifications >&2 || :
+    else
+        check_battery_notifications
+    fi
 }
 
 if has_battery; then
@@ -204,12 +291,25 @@ if has_battery; then
 else
     status_mode=false
     icon_only=false
+    status_format=legacy
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --status)
                 status_mode=true
                 shift
+                ;;
+            --waybar-json|--polybar-status)
+                status_format=${1#--}
+                shift
+                ;;
+            --neutral-color|--info-color|--success-color|--warning-color|--error-color)
+                # Treat the next argument as a value, never as a flag or markup.
+                set_polybar_color "$1" "${2-}"
+                shift
+                if [[ $# -gt 0 ]]; then
+                    shift
+                fi
                 ;;
             --icon-only)
                 icon_only=true
@@ -229,7 +329,9 @@ else
         esac
     done
 
-    if [[ $status_mode == true ]]; then
+    if [[ $status_format != legacy ]]; then
+        print_bar_status "$status_format" neutral "󱟩" "$icon_only"
+    elif [[ $status_mode == true ]]; then
         output="󱟩"
         color="$DISCHARGED_COLOR"
         

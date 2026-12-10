@@ -6,15 +6,28 @@
 bg = #00000000
 sbg = {{color_bg}}
 text = {{color_text}}
-line = {{ansi_color8}}
+primary = {{color_primary}}
+secondary = {{color_secondary}}
+ansi-color2 = {{ansi_color2}}
 
-red = {{color_red}}
-blue = {{color_blue}}
-sapphire = {{ansi_color14}}
-mauve = {{color_magenta}}
-green = {{color_green}}
-peach = {{ansi_color11}}
-lavender = {{color_primary}}
+; Fallback palette until the Pawlette polybar-colors plugin mixes these roles.
+accent-metrics = {{color_primary}}
+accent-utility = {{ansi_color2}}
+accent-audio = {{color_secondary}}
+status-success = {{color_green}}
+status-warning = {{color_yellow}}
+status-error = {{color_red}}
+status-info = {{color_blue}}
+
+; Polybar expands only whole-value references. The plugin updates the HEX
+; defaults in these shell arguments along with the corresponding roles above.
+exec-gpu = "python "${XDG_BIN_HOME:-$HOME/bin}/system-info.py" --gpu --normal-color "${MEOWRCH_PB_ACCENT_METRICS:-{{color_primary}}}" --critical-color "${MEOWRCH_PB_STATUS_WARNING:-{{color_yellow}}}""
+exec-battery = "sh "${XDG_BIN_HOME:-$HOME/bin}/battery.sh" --polybar-status --neutral-color "{{color_text}}" --info-color "${MEOWRCH_PB_STATUS_INFO:-{{color_blue}}}" --success-color "${MEOWRCH_PB_STATUS_SUCCESS:-{{color_green}}}" --warning-color "${MEOWRCH_PB_STATUS_WARNING:-{{color_yellow}}}" --error-color "${MEOWRCH_PB_STATUS_ERROR:-{{color_red}}}""
+exec-brightness = "sh "${XDG_BIN_HOME:-$HOME/bin}/brightness.sh" --status --color "${MEOWRCH_PB_ACCENT_UTILITY:-{{ansi_color2}}}""
+exec-volume = "sh "${XDG_BIN_HOME:-$HOME/bin}/volume.sh" --device output --status --disabled-color "${MEOWRCH_PB_ACCENT_AUDIO:-{{color_secondary}}}" --enabled-color "${MEOWRCH_PB_ACCENT_AUDIO:-{{color_secondary}}}""
+exec-microphone = "sh "${XDG_BIN_HOME:-$HOME/bin}/volume.sh" --device input --status --disabled-color "${MEOWRCH_PB_ACCENT_AUDIO:-{{color_secondary}}}" --enabled-color "${MEOWRCH_PB_ACCENT_AUDIO:-{{color_secondary}}}""
+exec-system-update = "sh "${XDG_BIN_HOME:-$HOME/bin}/system-update.sh" --status --unupdated-color "${MEOWRCH_PB_STATUS_INFO:-{{color_blue}}}" --updated-color "{{color_text}}""
+exec-do-not-disturb = "sh "${XDG_BIN_HOME:-$HOME/bin}/do-not-disturb.sh" --status --disabled-color "${MEOWRCH_PB_ACCENT_AUDIO:-{{color_secondary}}}" --enabled-color "${MEOWRCH_PB_ACCENT_AUDIO:-{{color_secondary}}}""
 
 [bar/top]
 wm-restack = bspwm
@@ -63,25 +76,26 @@ padding-top = 5
 
 format = <label-state>
 
-ws-icon-0 = 1;%{F{{color_text}}}1
-ws-icon-1 = 2;%{F{{color_text_muted}}}2
-ws-icon-2 = 3;%{F{{color_magenta | lighten 10}}}3
-ws-icon-3 = 4;%{F{{color_magenta}}}4
-ws-icon-4 = 5;%{F{{color_red}}}5
-ws-icon-5 = 6;%{F{{color_red | lighten 8}}}6
-ws-icon-6 = 7;%{F{{ansi_color11}}}7
-ws-icon-7 = 8;%{F{{color_yellow}}}8
-ws-icon-8 = 9;%{F{{color_green}}}9
-ws-icon-9 = 10;%{F{{color_cyan}}}10
+ws-icon-0 = 1;1
+ws-icon-1 = 2;2
+ws-icon-2 = 3;3
+ws-icon-3 = 4;4
+ws-icon-4 = 5;5
+ws-icon-5 = 6;6
+ws-icon-6 = 7;7
+ws-icon-7 = 8;8
+ws-icon-8 = 9;9
+ws-icon-9 = 10;10
 
 label-focused =  %icon%  
-label-focused-foreground = ${colors.sbg}
-label-focused-underline =  ${colors.line}
+label-focused-foreground = ${colors.text}
+label-focused-underline = ${colors.accent-metrics}
 label-focused-background = ${colors.sbg}
 label-focused-padding = 1
 
 label-occupied = %icon%
 label-empty =
+label-occupied-foreground = ${colors.text}
 label-occupied-background = ${colors.sbg}
 label-empty-background = ${colors.sbg}
 label-occupied-padding = 1
@@ -89,7 +103,7 @@ label-empty-padding = 0
 
 label-urgent = %icon%
 label-urgent-foreground = ${colors.sbg}
-label-urgent-background = ${colors.sbg}
+label-urgent-background = ${colors.status-error}
 label-urgent-padding = 1
 
 [module/media]
@@ -122,9 +136,9 @@ format-background = ${colors.sbg}
 format-warn = "<label-warn>  "
 format-warn-background = ${colors.sbg}
 label = "%{A1:kitty -e btop:}󰍛 %percentage%%%{A}"
-label-foreground = {{color_magenta | lighten 10}}
+label-foreground = ${colors.accent-metrics}
 label-warn = ${self.label}
-label-warn-foreground = ${colors.red}
+label-warn-foreground = ${colors.status-warning}
 
 [module/ram]
 type = internal/memory
@@ -135,13 +149,13 @@ format-background = ${colors.sbg}
 format-warn = "<label-warn>  "
 format-warn-background = ${colors.sbg}
 label = "󰘚 %gb_used%"
-label-foreground = {{ansi_color11}}
+label-foreground = ${colors.accent-utility}
 label-warn = ${self.label}
-label-warn-foreground = ${colors.red}
+label-warn-foreground = ${colors.status-warning}
 
 [module/gpu]
 type = custom/script
-exec = "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --gpu --normal-color "{{color_text}}" --critical-color "{{color_red}}""
+exec = ${colors.exec-gpu}
 click-left = "python ${XDG_BIN_HOME:-$HOME/bin}/system-info.py --gpu --click"
 format = <label>
 interval = 2
@@ -156,7 +170,7 @@ format-background = ${colors.sbg}
 
 [module/battery]
 type = custom/script
-exec = "sh ${XDG_BIN_HOME:-$HOME/bin}/battery.sh --status --discharged-color "{{color_red}}" --charged-color "{{color_green}}""
+exec = ${colors.exec-battery}
 exec-if = pgrep -x polybar > /dev/null
 click-left = "sh ${XDG_BIN_HOME:-$HOME/bin}/battery.sh --notify"
 interval = 3
@@ -166,7 +180,7 @@ format-foreground = ${colors.text}
 
 [module/brightness]
 type = custom/script
-exec = "sh ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --status --color "{{color_blue}}""
+exec = ${colors.exec-brightness}
 tail = true
 scroll-up = "sh ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --up"
 scroll-down = "sh ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --down"
@@ -178,7 +192,7 @@ label-foreground = ${colors.text}
 
 [module/volume]
 type = custom/script
-exec = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --status --disabled-color "{{color_red}}" --enabled-color "{{color_green}}""
+exec = ${colors.exec-volume}
 tail = true
 click-left = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --action toggle"
 label = "%output%"
@@ -188,7 +202,7 @@ format-background = ${colors.sbg}
 
 [module/microphone]
 type= custom/script
-exec = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --status --disabled-color "{{color_red}}" --enabled-color "{{color_green}}""
+exec = ${colors.exec-microphone}
 tail = true
 click-left = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --action toggle"
 scroll-up = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --action increase"
@@ -207,8 +221,8 @@ layout-icon-default = some-icon
 layout-icon-0 = RU
 layout-icon-1 = US
 label-indicator-off-capslock =
-label-indicator-on-capslock = "%{F{{color_primary}}}| 󰪛 %{F-}"
-label-layout-foreground = ${colors.lavender}
+label-indicator-on-capslock = "| 󰪛 "
+label-layout-foreground = ${colors.text}
 
 [module/time]
 type = internal/date
@@ -216,13 +230,13 @@ interval = 3
 format = <label>
 label = %date%%time%
 format-background = ${colors.sbg}
-date = %{F{{color_primary}}}  %H:%M %p%{F-}
-time-alt = %{F{{color_primary}}}  %a, %d %b %Y%{F-}
+date =   %H:%M %p
+time-alt =   %a, %d %b %Y
 
 [module/system-update]
 type = custom/script
 interval = 86400
-exec = "sh ${XDG_BIN_HOME:-$HOME/bin}/system-update.sh --status --unupdated-color "{{ansi_color11}}" --updated-color "{{color_green}}""
+exec = ${colors.exec-system-update}
 click-left = "CHECKUPDATES_DB=\"/tmp/checkup-db-${UID}-$$\" sh ${XDG_BIN_HOME:-$HOME/bin}/system-update.sh"
 label = "%output%"
 format-background = ${colors.sbg}
@@ -230,7 +244,7 @@ format-background = ${colors.sbg}
 [module/do_not_disturb]
 type = custom/script
 interval = 2
-exec = "sh ${XDG_BIN_HOME:-$HOME/bin}/do-not-disturb.sh --status --disabled-color "{{color_red}}" --enabled-color "{{color_green}}""
+exec = ${colors.exec-do-not-disturb}
 click-left = "sh ${XDG_BIN_HOME:-$HOME/bin}/do-not-disturb.sh"
 label = "%output%"
 format-background = ${colors.sbg}
@@ -238,13 +252,14 @@ format-background = ${colors.sbg}
 [module/blueman]
 type = custom/text
 click-left = "blueman-manager"
-content = "%{F{{color_blue}}}󰂱 %{F-}"
+content = "󰂱 "
+content-foreground = ${colors.accent-metrics}
 content-background = ${colors.sbg}
 
 [module/network-manager]
 type = custom/script
 interval = 3
-exec = "sh ${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/network-manager.sh --status --enabled-color "{{color_green}}" --disabled-color "{{color_red}}""
+exec = "sh "${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/network-manager.sh" --status --enabled-color "{{color_text}}" --disabled-color "{{color_text}}""
 click-left = "sh ${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/network-manager.sh"
 label = "%output%"
 format-background = ${colors.sbg}
@@ -253,7 +268,7 @@ format-background = ${colors.sbg}
 type = custom/text 
 content =" " 
 click-left = sh ${XDG_BIN_HOME:-$HOME/bin}/rofi-menus/powermenu.sh &
-content-foreground = ${colors.red}
+content-foreground = ${colors.accent-utility}
 content-background = ${colors.sbg}
 
 ;==========================================================

@@ -24,6 +24,7 @@ show_help() {
     echo ""
     echo "Options:"
     echo "  --status              Show the update status."
+    echo "  --waybar-json         Show the update status as Waybar JSON."
     echo "  --updated-color COLOR Set the color for zero updates (default: $DEFAULT_UPDATED_COLOR)."
     echo "  --unupdated-color COLOR Set the color for non-zero updates (default: $DEFAULT_UNUPDATED_COLOR)."
     echo "  --terminal TERMINAL   Specify the terminal to run (default: $DEFAULT_TERMINAL)."
@@ -176,6 +177,16 @@ print_status() {
     fi
 }
 
+# The cache may be missing or malformed; only a positive decimal count is info.
+print_waybar_status() {
+    local updates
+    if updates=$(calculate_updates "$1") && [[ $updates =~ ^[1-9][0-9]*$ ]]; then
+        printf '{"text":"󰮯 %s ","class":"info"}\n' "$updates"
+    else
+        printf '%s\n' '{"text":"󰮯  ","class":"neutral"}'
+    fi
+}
+
 # Trigger upgrade in terminal
 trigger_upgrade() {
     local aurhlpr
@@ -222,12 +233,16 @@ main() {
     local unupdated_color="$DEFAULT_UNUPDATED_COLOR"
     local terminal="$DEFAULT_TERMINAL"
     local status=0
+    local waybar_json=0
     local force_check=0
     
     while [[ $# -gt 0 ]]; do
         case $1 in
             --status)
                 status=1
+                ;;
+            --waybar-json)
+                waybar_json=1
                 ;;
             --updated-color)
                 shift
@@ -257,7 +272,9 @@ main() {
         shift
     done
     
-    if [ "$status" -eq 1 ]; then
+    if [ "$waybar_json" -eq 1 ]; then
+        print_waybar_status "$force_check"
+    elif [ "$status" -eq 1 ]; then
         print_status "$updated_color" "$unupdated_color" "$force_check"
     else
         trigger_upgrade "$terminal"

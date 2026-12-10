@@ -422,6 +422,29 @@ sys.exit(int(os.environ['SMI_STATUS']))
             stub.cpu_percent.assert_called_once_with(interval=1)
             self.assertEqual(system_info.get_ram_info()["text"], "󰾆  3.0 GB")
 
+    def test_waybar_json_warns_for_the_displayed_metric_only(self):
+        device = self.card(self.AMD, "0x1002", "amdgpu", load=90, temp=89000)
+        args = ("--gpu", "--waybar-json")
+        output = json.loads(self.cli(*args))
+        self.assertEqual(output, {
+            "text": "󰢮 90% !",
+            "tooltip": "󰢮 Name: N/A\n Utilization: 90%\n Temp: 89°C",
+            "class": "warning",
+        })
+        self.assertEqual(self.cli("--gpu", "--click"), "")
+        output = json.loads(self.cli(*args))
+        self.assertEqual((output["text"], output["class"]), ("󰢮 89°C", "neutral"))
+
+        sensor = device / "hwmon/hwmon9/temp1_input"
+        for value, expected in (("90000", ("󰢮 90°C !", "warning")),
+                                ("bad", ("󰢮 N/A", "neutral"))):
+            with self.subTest(sensor=value):
+                self.cache.unlink()
+                sensor.write_text(value, encoding="utf-8")
+                output = json.loads(self.cli(*args))
+                self.assertEqual((output["text"], output["class"]), expected)
+        self.assertEqual(self.smi_calls(), [])
+
     def test_icon_thresholds_are_unchanged(self):
         for value, percent, temp, critical in ((39, "󰾆 ", " ", False), (40, "󰾅 ", " ", False),
                                                (69, "󰾅 ", " ", False), (70, "󰓅 ", " ", False),
