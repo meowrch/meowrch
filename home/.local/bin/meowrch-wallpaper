@@ -489,22 +489,26 @@ list_entries_with_thumbs() {
         return 0
     fi
 
+    local thumb row
+    local -a pending=()
     while IFS= read -r source_arg; do
         [[ -n "$source_arg" ]] || continue
-        printf '%s\t%s\t%s\n' \
-            "$target_kind" \
-            "$source_arg" \
-            "$WP_THUMB_DIR/$target_kind/$(wp_hash_path "$source_arg").png" >>"$tmp"
+        wp_thumb_path thumb "$target_kind" "$source_arg"
+        printf -v row '%s\t%s\t%s\n' "$target_kind" "$source_arg" "$thumb"
+        printf '%s' "$row" >>"$tmp"
+        if ! wp_thumb_is_fresh "$source_arg" "$thumb"; then
+            pending+=("$row")
+        fi
     done < <(wp_scan_kind "$target_kind")
 
-    if [[ -s "$tmp" ]]; then
+    if ((${#pending[@]})); then
         local jobs="${MEOWRCH_WALLPAPER_THUMB_JOBS:-4}"
-        xargs -r -d '\n' -P "$jobs" -I{} bash -c '
+        printf '%s' "${pending[@]}" | xargs -r -d '\n' -P "$jobs" -I{} bash -c '
             source "$1/wallpaper/common.sh"
             source "$1/wallpaper/scan.sh"
             source "$1/wallpaper/poster.sh"
             IFS=$'"'"'\t'"'"' read -r kind path expected <<<"$2"
-            [[ -s "$expected" ]] && exit 0
+            wp_thumb_is_fresh "$path" "$expected" && exit 0
             mkdir -p "${expected%/*}" || exit 0
             tmp="$expected.tmp.$$.png"
             if wp_generate_thumbnail "$kind" "$path" "$tmp" 2>/dev/null; then
@@ -512,7 +516,7 @@ list_entries_with_thumbs() {
             else
                 rm -f "$tmp"
             fi
-        ' _ "$SELF_DIR" {} 2>/dev/null <"$tmp"
+        ' _ "$SELF_DIR" {} 2>/dev/null
     fi
 
     [[ -s "$tmp" ]] || { rm -f "$tmp"; return 1; }

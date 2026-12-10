@@ -63,20 +63,13 @@ wp_engine_is_playable() {
     local project="$dir/project.json"
     [[ -r "$project" ]] || return 1
 
-    # Two separate jq calls: a single `read` from a process substitution
-    # silently leaves the variables empty when the subshell exits early.
-    local type category
-    type=$(jq -r '.type // empty' "$project" 2>/dev/null)
-    category=$(jq -r '.category // empty' "$project" 2>/dev/null)
-
-    [[ -n "$type" ]] || return 1
-    [[ "${category,,}" == "asset" ]] && return 1
-
-    local known
-    for known in $WP_ENGINE_TYPES; do
-        [[ "${type,,}" == "$known" ]] && return 0
-    done
-    return 1
+    # Slurp so only a single complete JSON object can qualify.
+    jq -es --arg types "$WP_ENGINE_TYPES" '
+        select(length == 1) | .[0] | objects
+        | (.type | strings | ascii_downcase) as $kind
+        | ((.category // "" | tostring | ascii_downcase) != "asset")
+          and (($types | split(" ") | index($kind)) != null)
+    ' "$project" >/dev/null 2>&1 || return 1
 }
 
 wp_detect_kind() {
@@ -146,15 +139,15 @@ wp_scan_kind() {
                 done
             ;;
         engine)
-            # ~/.steam/steam is a symlink to ~/.local/share/Steam, so both
-            # default paths feed the same folder. Resolve each root and keep a
-            # list of seen project directories, otherwise every scene shows up
-            # twice in the picker.
-            local -A seen_engine=()
-            local project
+            # Both default Steam paths can resolve to the same workshop root.
+            # Skip its second traversal, and also deduplicate projects shared
+            # across otherwise distinct roots.
+            local -A seen_roots=() seen_engine=()
             for dir in "${WALLPAPER_ENGINE_DIRS[@]}"; do
                 dir=$(wp_realpath "$(wp_expand_path "$dir")")
                 [[ -d "$dir" ]] || continue
+                [[ -z "${seen_roots[$dir]:-}" ]] || continue
+                seen_roots[$dir]=1
                 if wp_is_engine_dir "$dir"; then
                     if [[ -z "${seen_engine[$dir]:-}" ]]; then
                         seen_engine[$dir]=1
@@ -165,9 +158,9 @@ wp_scan_kind() {
                 for child in "$dir"/*/; do
                     child=$(wp_realpath "${child%/}")
                     [[ -d "$child" ]] || continue
+                    [[ -z "${seen_engine[$child]:-}" ]] || continue
                     wp_is_engine_dir "$child" || continue
                     wp_engine_is_playable "$child" || continue
-                    [[ -n "${seen_engine[$child]:-}" ]] && continue
                     seen_engine[$child]=1
                     printf '%s\n' "$child"
                 done

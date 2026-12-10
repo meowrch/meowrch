@@ -136,28 +136,32 @@ wp_generate_thumbnail() {
     return 0
 }
 
+# wp_thumb_path <out-var> <kind> <path> — share the canonical cache key
+# without an extra command substitution for each list entry.
+wp_thumb_path() {
+    printf -v "$1" '%s/%s/%s.png' "$WP_THUMB_DIR" "$2" "$(wp_hash_path "$3")"
+}
+
+wp_thumb_is_fresh() {
+    local path="$1" thumb="$2"
+    [[ -s "$thumb" ]] || return 1
+    if [[ -d "$path" ]]; then
+        # A project preview tracks edits to project.json, not the directory mtime.
+        [[ ! -f "$path/project.json" || "$thumb" -nt "$path/project.json" ]]
+    else
+        [[ "$thumb" -nt "$path" ]]
+    fi
+}
+
 # wp_thumb_for <kind> <path> — cached preview, empty on failure.
 wp_thumb_for() {
-    local kind="$1" path="$2"
-    local dir="$WP_THUMB_DIR/$kind"
-    local hash thumb
-    mkdir -p "$dir" 2>/dev/null || return 1
-    hash=$(wp_hash_path "$path")
-    thumb="$dir/$hash.png"
-
-    if [[ -s "$thumb" ]]; then
-        if [[ -d "$path" ]]; then
-            # A project directory changes when the user edits it; refresh the
-            # preview when project.json is newer.
-            if [[ ! -f "$path/project.json" || "$thumb" -nt "$path/project.json" ]]; then
-                printf '%s\n' "$thumb"
-                return 0
-            fi
-        elif [[ "$thumb" -nt "$path" ]]; then
-            printf '%s\n' "$thumb"
-            return 0
-        fi
+    local kind="$1" path="$2" thumb
+    wp_thumb_path thumb "$kind" "$path"
+    if wp_thumb_is_fresh "$path" "$thumb"; then
+        printf '%s\n' "$thumb"
+        return 0
     fi
+    mkdir -p "${thumb%/*}" 2>/dev/null || return 1
 
     local tmp="$thumb.$$.tmp.png"
     if wp_generate_thumbnail "$kind" "$path" "$tmp"; then

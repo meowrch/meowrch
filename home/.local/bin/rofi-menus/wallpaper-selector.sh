@@ -135,51 +135,6 @@ notify() {
     command -v notify-send >/dev/null 2>&1 && notify-send -a "Wallpaper Selector" "$@"
 }
 
-# One `list` run covers every kind; empty groups stay visible.
-declare -A KIND_COUNT
-declare -A KIND_BACKEND
-for kind in "${KIND_KEYS[@]}"; do
-    KIND_COUNT[$kind]=0
-done
-
-while IFS=$'\t' read -r listed_kind listed_count; do
-    [[ -n "$listed_kind" ]] || continue
-    KIND_COUNT[$listed_kind]=$listed_count
-done < <("$MANAGER" list --json 2>/dev/null |
-    jq -r 'group_by(.kind)[] | [.[0].kind, (length | tostring)] | @tsv' 2>/dev/null)
-
-while IFS=$'\t' read -r backend_name backend_ok; do
-    [[ -n "$backend_name" ]] || continue
-    KIND_BACKEND[$backend_name]="$backend_ok"
-done < <("$MANAGER" doctor --json 2>/dev/null | jq -r '.backends[] | [.name, (.available | tostring)] | @tsv' 2>/dev/null)
-
-total=0
-for kind in "${KIND_KEYS[@]}"; do
-    total=$((total + KIND_COUNT[$kind]))
-done
-
-if ((total == 0)); then
-    rofi -dmenu -p "Wallpaper" \
-        -mesg "No wallpapers found. Add images to ~/.local/share/wallpapers or configure ~/.config/meowrch/wallpaper.conf" \
-        </dev/null >/dev/null
-    exit 0
-fi
-
-# Why a group is empty: a missing renderer is actionable, an empty folder is
-# not, and the two must not look the same in the menu.
-kind_suffix() {
-    local kind="$1"
-    if ((KIND_COUNT[$kind] > 0)); then
-        printf '(%s)' "${KIND_COUNT[$kind]}"
-        return
-    fi
-    if [[ "${KIND_BACKEND[$kind]:-true}" == "false" ]]; then
-        printf '— not installed'
-    else
-        printf '— no wallpapers'
-    fi
-}
-
 kind_install_hint() {
     case "$1" in
         video)  printf 'yay -S mpvpaper' ;;
@@ -190,11 +145,31 @@ kind_install_hint() {
     esac
 }
 
+# Only diagnose an empty or failed list for the selected category.
+report_kind_unavailable() {
+    local kind="$1" reason="$2"
+    local label doctor
+    label=$(kind_label "$kind")
+    if doctor=$("$MANAGER" doctor --json 2>/dev/null) &&
+        jq -e --arg kind "$kind" \
+            'any(.backends[]?; .name == $kind and .available == false)' \
+            >/dev/null 2>&1 <<<"$doctor"; then
+        notify "Backend not installed" "$label needs: $(kind_install_hint "$kind")"
+    elif [[ "$reason" == "error" ]]; then
+        notify "$label: could not list wallpapers" \
+            "Run: meowrch-wallpaper list --kind $kind --json --with-thumbs"
+    else
+        notify "$label: no wallpapers" \
+            "Add files to the folders in ~/.config/meowrch/wallpaper.conf"
+    fi
+}
+
+# Show every category without scanning any wallpaper sources.
 choose_source() {
     local entries=""
     local kind path label
     for kind in "${KIND_KEYS[@]}"; do
-        label="$(kind_label "$kind") $(kind_suffix "$kind")"
+        label=$(kind_label "$kind")
         path="${KIND_ICON_PATH[$kind]}"
         if [[ -n "$path" ]]; then
             entries+="$label\x00icon\x1f$path\n"
@@ -210,8 +185,6 @@ choose_source() {
     local selection
     selection=$(printf '%b' "$entries" | rofi -dmenu -i -p "Wallpaper" -theme "$ROFI_THEME")
     [[ -n "$selection" ]] || return 1
-    selection="${selection%% —*}"
-    selection="${selection%% (*}"
 
     case "$selection" in
         "Random wallpaper")
@@ -220,17 +193,6 @@ choose_source() {
         *)
             for kind in "${KIND_KEYS[@]}"; do
                 if [[ "$(kind_label "$kind")" == "$selection" ]]; then
-                    # An empty group still explains itself: selecting it shows
-                    # the install command or points at the folder setting.
-                    if ((KIND_COUNT[$kind] == 0)); then
-                        if [[ "${KIND_BACKEND[$kind]:-true}" == "false" ]]; then
-                            notify "Backend not installed" "$(kind_label "$kind") needs: $(kind_install_hint "$kind")"
-                        else
-                            notify "$(kind_label "$kind"): no wallpapers" \
-                                "Add files to the folders in ~/.config/meowrch/wallpaper.conf"
-                        fi
-                        return 1
-                    fi
                     printf '%s\n' "$kind"
                     return 0
                 fi
@@ -244,13 +206,22 @@ choose_source() {
 # manager on demand; a row without a thumbnail is still selectable.
 wallpaper_menu() {
     local kind="$1"
-    local entries selection
-    entries=$("$MANAGER" list --kind "$kind" --json --with-thumbs 2>/dev/null)
-    [[ -n "$entries" ]] || return 1
-
-    local count
-    count=$(printf '%s' "$entries" | jq 'length')
-    ((count > 0)) || return 1
+    local entries rows selection
+    if ! entries=$("$MANAGER" list --kind "$kind" --json --with-thumbs 2>/dev/null) ||
+        ! rows=$(jq -rs '
+            if length == 1 and (.[0] | type) == "array" then
+                .[0][] | [.title, .path, .thumb] | @tsv
+            else
+                error("expected a wallpaper list")
+            end
+        ' <<<"$entries" 2>/dev/null); then
+        report_kind_unavailable "$kind" error
+        return 1
+    fi
+    if [[ -z "$rows" ]]; then
+        report_kind_unavailable "$kind" empty
+        return 1
+    fi
 
     local -a titles paths
     local i=0 title path thumb
@@ -264,7 +235,7 @@ wallpaper_menu() {
             list+="$title\n"
         fi
         i=$((i + 1))
-    done < <(printf '%s' "$entries" | jq -r '.[] | [.title, .path, .thumb] | @tsv')
+    done <<<"$rows"
 
     selection=$(printf '%b' "$list" | rofi -dmenu -i -p "$(kind_label "$kind")" -theme "$ROFI_THEME")
     [[ -n "$selection" ]] || return 1
