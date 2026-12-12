@@ -181,7 +181,7 @@ format-foreground = ${colors.text}
 [module/brightness]
 type = custom/script
 exec = ${colors.exec-brightness}
-tail = true
+interval = 1
 scroll-up = "sh ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --up"
 scroll-down = "sh ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --down"
 click-left = "sh ${XDG_BIN_HOME:-$HOME/bin}/brightness.sh --max"
@@ -193,7 +193,7 @@ label-foreground = ${colors.text}
 [module/volume]
 type = custom/script
 exec = ${colors.exec-volume}
-tail = true
+interval = 1
 click-left = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --action toggle"
 label = "%output%"
 scroll-up = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device output --action increase"
@@ -203,7 +203,7 @@ format-background = ${colors.sbg}
 [module/microphone]
 type= custom/script
 exec = ${colors.exec-microphone}
-tail = true
+interval = 1
 click-left = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --action toggle"
 scroll-up = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --action increase"
 scroll-down = "sh ${XDG_BIN_HOME:-$HOME/bin}/volume.sh --device input --action decrease"
