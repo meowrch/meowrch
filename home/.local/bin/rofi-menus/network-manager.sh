@@ -82,9 +82,13 @@ split_nmcli_row() {
 }
 
 wifi_pick_row() {
-    local count=$1 reply i
+    local count=$1 reply i status
     shift
-    reply=$(rofi -dmenu -no-custom -format i "$@") || return 1
+    reply=$(rofi -dmenu -no-custom -format i "$@")
+    status=$?
+    # rofi exits 10 for -kb-custom-1 (Ctrl+R in the Wi-Fi list).
+    (( status == 10 )) && return 10
+    (( status == 0 )) || return 1
     for ((i = 0; i < count; i++)); do
         if [[ $reply == "$i" ]]; then
             printf '%s\n' "$i"
@@ -169,12 +173,17 @@ wifi_is_active() {
 }
 
 wifi_connect_in_terminal() {
-    local ssid=$1 device=$2 message=$3 error before=0
+    local ssid=$1 device=$2 bssid=$3 message=$4 error before=0
     wifi_is_active "$ssid" "$device" || before=$?
-    # nmtui's optional identifier can match a profile name or interface before the
-    # intended AP. Let the user select it; never auto-activate via that identifier.
-    if ! error=$(kitty --title "Connect to $ssid ($device)" -e nmtui connect 2>&1 >/dev/null); then
-        notify-send -- "Error" "${error:-Unable to open NetworkManager in Kitty.}"
+    # nmtui connect opens the network list again, even though the user already
+    # picked an AP here. Connect to that exact BSSID and let nmcli ask only for
+    # the missing secrets (password, 802.1X identity).
+    if ! error=$(kitty --class meowrch-wifi-password --title "Connect to $ssid ($device)" \
+        -o remember_window_size=no \
+        -o initial_window_width=420 \
+        -o initial_window_height=140 \
+        -e nmcli --ask device wifi connect "$bssid" ifname "$device" 2>&1 >/dev/null); then
+        notify-send -- "Connection failed" "${error:-Could not connect to $ssid. Check the password and try again.}"
     elif [[ $before == 1 ]] && wifi_is_active "$ssid" "$device"; then
         notify-send -- "Connection Established" "$message"
     fi
@@ -184,41 +193,100 @@ manage_wifi() {
     local rows line ssid device bssid level icon formatted index action primary uuid message
     local multiple_devices=false
     local connect="󰸋  Connect" disconnect="  Disconnect" forget="  Forget" retry="󰸋  Retry in terminal"
+    local refresh="󰑐  Refresh" rescan=auto status
     local -a fields ssids devices bssids security in_use choices
 
-    # Only request a fresh scan if needed after the user opens Manage Wi-Fi.
-    if ! rows=$(LC_ALL=C.UTF-8 nmcli -t -e yes -f IN-USE,SIGNAL,SECURITY,DEVICE,BSSID,SSID \
-        device wifi list --rescan auto 2>&1); then
-        notify-send -- "Error" "${rows:-Unable to list Wi-Fi networks.}"
-        return
-    fi
-    while IFS= read -r line; do
-        split_nmcli_row "$line" fields && (( ${#fields[@]} == 6 )) || continue
-        [[ -n ${fields[5]} && -n ${fields[3]} && ${fields[4]} =~ ^[[:xdigit:]]{2}(:[[:xdigit:]]{2}){5}$ ]] || continue
-        [[ ${fields[1]} =~ ^(0|[1-9][0-9]?|100)$ ]] || continue
-        level=$((fields[1] / 25))
-        (( level > 3 )) && level=3
-        icon=${SIGNAL_ICONS[level]}
-        if [[ -n ${fields[2]} && ${fields[2]} != -- ]]; then
-            icon=${SECURED_SIGNAL_ICONS[level]}
+    # The first pass uses the cached list when it is still fresh. Picking
+    # Refresh (or Ctrl+R) forces a new scan and reopens the same menu, so the
+    # user does not have to leave and re-enter Manage Wi-Fi.
+    while true; do
+        fields=() ssids=() devices=() bssids=() security=() in_use=() choices=()
+        multiple_devices=false
+        if ! rows=$(LC_ALL=C.UTF-8 nmcli -t -e yes -f IN-USE,SIGNAL,SECURITY,DEVICE,BSSID,SSID \
+            device wifi list --rescan "$rescan" 2>&1); then
+            notify-send -- "Error" "${rows:-Unable to list Wi-Fi networks.}"
+            return
         fi
-        formatted="$icon ${fields[5]}"
-        [[ ${fields[0]} == '*' ]] && formatted="$WIFI_CONNECTED_ICON $formatted"
-        choices+=("$formatted")
-        in_use+=("${fields[0]}")
-        security+=("${fields[2]}")
-        [[ ${devices[0]:-${fields[3]}} != "${fields[3]}" ]] && multiple_devices=true
-        devices+=("${fields[3]}")
-        bssids+=("${fields[4]}")
-        ssids+=("${fields[5]}")
-    done <<< "$rows"
-    (( ${#choices[@]} )) || return 0
-    if [[ $multiple_devices == true ]]; then
-        for index in "${!choices[@]}"; do
-            choices[index]+=" (${devices[index]})"
+        while IFS= read -r line; do
+            split_nmcli_row "$line" fields && (( ${#fields[@]} == 6 )) || continue
+            [[ -n ${fields[5]} && -n ${fields[3]} && ${fields[4]} =~ ^[[:xdigit:]]{2}(:[[:xdigit:]]{2}){5}$ ]] || continue
+            [[ ${fields[1]} =~ ^(0|[1-9][0-9]?|100)$ ]] || continue
+            level=$((fields[1] / 25))
+            (( level > 3 )) && level=3
+            icon=${SIGNAL_ICONS[level]}
+            if [[ -n ${fields[2]} && ${fields[2]} != -- ]]; then
+                icon=${SECURED_SIGNAL_ICONS[level]}
+            fi
+            formatted="$icon ${fields[5]}"
+            [[ ${fields[0]} == '*' ]] && formatted="$WIFI_CONNECTED_ICON $formatted"
+            choices+=("$formatted")
+            in_use+=("${fields[0]}")
+            security+=("${fields[2]}")
+            [[ ${devices[0]:-${fields[3]}} != "${fields[3]}" ]] && multiple_devices=true
+            devices+=("${fields[3]}")
+            bssids+=("${fields[4]}")
+            ssids+=("${fields[5]}")
+        done <<< "$rows"
+        (( ${#choices[@]} )) || return 0
+        # Keep the connected network at the top; the rest stay in nmcli's
+        # signal-strength order.
+        local -a order=()
+        local i
+        for i in "${!ssids[@]}"; do
+            [[ ${in_use[i]} == '*' ]] && order+=("$i")
         done
-    fi
-    index=$(printf '%s\n' "${choices[@]}" | wifi_pick_row "${#choices[@]}" -i -selected-row 1 -p "Wi-Fi SSID: ") || return 0
+        for i in "${!ssids[@]}"; do
+            [[ ${in_use[i]} == '*' ]] || order+=("$i")
+        done
+        if (( ${#order[@]} )); then
+            local -a ordered_ssids=() ordered_devices=() ordered_bssids=()
+            local -a ordered_security=() ordered_in_use=() ordered_choices=()
+            for i in "${order[@]}"; do
+                ordered_ssids+=("${ssids[i]}")
+                ordered_devices+=("${devices[i]}")
+                ordered_bssids+=("${bssids[i]}")
+                ordered_security+=("${security[i]}")
+                ordered_in_use+=("${in_use[i]}")
+                ordered_choices+=("${choices[i]}")
+            done
+            ssids=("${ordered_ssids[@]}")
+            devices=("${ordered_devices[@]}")
+            bssids=("${ordered_bssids[@]}")
+            security=("${ordered_security[@]}")
+            in_use=("${ordered_in_use[@]}")
+            choices=("${ordered_choices[@]}")
+        fi
+        if [[ $multiple_devices == true ]]; then
+            for index in "${!choices[@]}"; do
+                choices[index]+=" (${devices[index]})"
+            done
+        fi
+        local -a menu_choices=("$refresh") menu_network=(-1)
+        local selected_row=1 menu_index
+        for i in "${!choices[@]}"; do
+            menu_choices+=("${choices[i]}"); menu_network+=("$i")
+        done
+        # Keep the default on the first non-active network, so Enter does not
+        # disconnect the current one.
+        if [[ ${in_use[0]} == '*' && ${#choices[@]} -gt 1 ]]; then
+            selected_row=2
+        fi
+        menu_index=$(printf '%s\n' "${menu_choices[@]}" | wifi_pick_row "${#menu_choices[@]}" \
+            -i -selected-row "$selected_row" -p "Wi-Fi SSID (Ctrl+R = refresh): " -kb-custom-1 "ctrl+r")
+        status=$?
+        if (( status == 10 )); then
+            rescan=yes
+            continue
+        elif (( status != 0 )); then
+            return 0
+        fi
+        index=${menu_network[menu_index]}
+        if (( index < 0 )); then
+            rescan=yes
+            continue
+        fi
+        break
+    done
     ssid=${ssids[index]} device=${devices[index]} bssid=${bssids[index]}
     primary=$connect
     [[ ${in_use[index]} == '*' ]] && primary=$disconnect
@@ -238,12 +306,12 @@ manage_wifi() {
                 # Pin the selected AP and adapter, even if the SSID looks like a MAC address.
                 wifi_apply "Connection Established" "$message" device wifi connect "$bssid" ifname "$device" && return
             else
-                wifi_connect_in_terminal "$ssid" "$device" "$message"
+                wifi_connect_in_terminal "$ssid" "$device" "$bssid" "$message"
                 return
             fi
             action=$(printf '%s\n' "$retry" "Cancel" | rofi -dmenu -no-custom -p "Connection failed: ") || return 0
             if [[ $action == "$retry" ]]; then
-                wifi_connect_in_terminal "$ssid" "$device" "$message"
+                wifi_connect_in_terminal "$ssid" "$device" "$bssid" "$message"
             fi
             ;;
         "$forget")

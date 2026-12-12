@@ -66,6 +66,15 @@ hl.window_rule({ match = { class = "^(qt6ct)$" }, float = true })
 hl.window_rule({ match = { class = "^(org.kde.ark)$" }, float = true })
 hl.window_rule({ match = { class = "^(yad)$" }, float = true })
 
+-- Password prompt for the Rofi Wi-Fi menu: keep the tiny Kitty window
+-- floating and centered instead of tiling it.
+hl.window_rule({
+    match = { class = "^(meowrch-wifi-password)$" },
+    float = true,
+    center = true,
+    size = { "420", "140" }
+})
+
 hl.window_rule({
     match = { class = "^(com.saivert.pwvucontrol)$" },
     float = true,
