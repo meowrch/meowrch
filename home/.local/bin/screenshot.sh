@@ -4,6 +4,12 @@
 PALETTE_FILE="$HOME/.local/state/pawlette/active_palette.json"
 TEMP_SCREEN="/tmp/screenshot_$(date +%s).png"
 
+# Raw capture lives in its own file: piping a cancelled slurp straight into
+# grim gave Satty an empty stream, which showed "Fatal error in Satty:
+# couldn't load image from stdin". A missing selection must exit quietly.
+RAW_SCREEN="/tmp/screenshot_raw_$(date +%s).png"
+trap 'rm -f "$RAW_SCREEN"' EXIT
+
 # Select the accent color HEX from Pawlette; otherwise, the default lavender will be used
 if [ -f "$PALETTE_FILE" ]; then
     HEX_COLOR=$(jq -r '.color_primary' "$PALETTE_FILE" | tr -d '#[:space:]')
@@ -27,8 +33,16 @@ if [ -n "$WAYLAND_DISPLAY" ]; then
     else
         COLOR_BACKGROUND="${HEX_COLOR}1a"
         COLOR_BORDER="${HEX_COLOR}ff"
-        
-        grim -g "$(slurp -b "$COLOR_BACKGROUND" -c "$COLOR_BORDER" -w 3)" - | satty --filename - --output-filename "$TEMP_SCREEN"
+
+        # Esc makes slurp exit non-zero and print nothing; leaving it with
+        # "exit 0" keeps the cancelled shot silent.
+        GEOMETRY=$(slurp -b "$COLOR_BACKGROUND" -c "$COLOR_BORDER" -w 3) || exit 0
+        [ -n "$GEOMETRY" ] || exit 0
+
+        grim -g "$GEOMETRY" - > "$RAW_SCREEN" || exit 0
+        [ -s "$RAW_SCREEN" ] || exit 0
+
+        satty --filename "$RAW_SCREEN" --output-filename "$TEMP_SCREEN"
     fi
 
 # ==========================================
@@ -50,8 +64,12 @@ else
         A="0.7" 
         
         SLOP_COLOR="$R,$G,$B,$A"
-        
-        maim -s -c "$SLOP_COLOR" -l -b 3 | satty --filename - --output-filename "$TEMP_SCREEN"
+
+        # maim -s cancels the same way as slurp: empty output, no Satty window.
+        maim -s -c "$SLOP_COLOR" -l -b 3 > "$RAW_SCREEN" || exit 0
+        [ -s "$RAW_SCREEN" ] || exit 0
+
+        satty --filename "$RAW_SCREEN" --output-filename "$TEMP_SCREEN"
     fi
 fi
 
