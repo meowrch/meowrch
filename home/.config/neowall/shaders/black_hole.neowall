@@ -1,0 +1,9 @@
+# black_hole.neowall — pass wiring for black_hole.glsl
+#
+# The disk shading costs ~5.5 ms per frame at 1080p when run per pixel, but it
+# only differs between ASCII cells. Buffer A evaluates it once per cell at
+# quarter resolution; Image stamps the glyphs.
+shader black_hole.glsl
+
+bufferA { scale 0.25 }
+image   { ch0 bufferA }

@@ -1,0 +1,10 @@
+# music_notes.neowall — pass wiring for music_notes.glsl
+#
+# The staff march is by far the most expensive part of this shader (about
+# 53 of its 69 ms per frame at 1080p). It is identical for every pixel of an
+# ASCII cell, so Buffer A computes it once per cell at quarter resolution and
+# Image only stamps the glyphs.
+shader music_notes.glsl
+
+bufferA { scale 0.25 }
+image   { ch0 bufferA }

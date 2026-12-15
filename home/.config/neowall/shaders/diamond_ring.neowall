@@ -1,0 +1,9 @@
+# diamond_ring.neowall — pass wiring for diamond_ring.glsl
+#
+# Raymarching the ring (64 steps, plus a 36-step reflection) costs ~16 ms per
+# frame at 1080p per pixel, while it only differs between ASCII cells. Buffer A
+# evaluates it once per cell at quarter resolution; Image stamps the glyphs.
+shader diamond_ring.glsl
+
+bufferA { scale 0.25 }
+image   { ch0 bufferA }

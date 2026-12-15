@@ -1,0 +1,26 @@
+# crimson_eye.neowall — pass wiring for crimson_eye.glsl
+#
+# Buffer A is a three-texel control surface: it carries the hover/dwell state
+# between frames. It is deliberately tiny and keeps the exact shape the shader
+# expects (a quarter of the screen at 0.125), so the shader can verify that the
+# buffer it reads is its own and not a stale one from another resolution.
+#
+#   format rgba32f - the state ages smoothly instead of quantising to 8 bits
+#   filter nearest - the three texels must never be interpolated
+shader crimson_eye.glsl
+
+bufferA {
+  ch0 self
+  scale 0.125
+  format rgba32f
+  filter nearest
+}
+
+image {
+  ch0 bufferA
+}
+
+# Off by default: the compositor already draws the real pointer.
+uniforms {
+  uCeShowPointer 0
+}

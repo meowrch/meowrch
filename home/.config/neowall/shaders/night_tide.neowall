@@ -1,0 +1,9 @@
+# night_tide.neowall — pass wiring for night_tide.glsl
+#
+# Ten Gerstner swells plus seven breakers cost ~9 ms per frame at 1080p per
+# pixel, while they only differ between ASCII cells. Buffer A evaluates them
+# once per cell at quarter resolution; Image stamps the glyphs.
+shader night_tide.glsl
+
+bufferA { scale 0.25 }
+image   { ch0 bufferA }

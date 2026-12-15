@@ -1,0 +1,9 @@
+# goldfish.neowall — pass wiring for goldfish.glsl
+#
+# The fish march and the bubble field cost ~21 ms per frame at 1080p when run
+# per pixel, but they only differ between ASCII cells. Buffer A evaluates them
+# once per cell at quarter resolution; Image stamps the glyphs.
+shader goldfish.glsl
+
+bufferA { scale 0.25 }
+image   { ch0 bufferA }

@@ -1,0 +1,10 @@
+# butterfly.neowall — pass wiring for butterfly.glsl
+#
+# The scene is computed once per ASCII cell in Buffer A at a quarter of the
+# screen, and Image only stamps the glyphs. Without this file neowall would
+# run the whole swarm per pixel, which is what made the wallpaper stutter on
+# integrated graphics.
+shader butterfly.glsl
+
+bufferA { scale 0.25 }
+image   { ch0 bufferA }
