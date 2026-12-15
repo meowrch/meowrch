@@ -43,8 +43,11 @@ WALLPAPER_ENGINE_DIRS=(
 WALLPAPER_SHADER_DIRS=(
     "${XDG_CONFIG_HOME:-$HOME/.config}/neowall/shaders"
     "${XDG_DATA_HOME:-$HOME/.local/share}/neowall/shaders"
-    /usr/share/neowall/shaders
 )
+# /usr/share/neowall/shaders is deliberately not searched. The package ships
+# about twenty demo shaders there, and listing them buried the wallpapers that
+# belong to Meowrch. The files stay untouched on disk, so package upgrades keep
+# working; add the path back above to see them again.
 # Shell-style globs without a directory prefix, used by the rofi selector
 # when the user passes extra files on the command line.
 WALLPAPER_IMAGE_EXTS="png jpg jpeg webp gif bmp avif"

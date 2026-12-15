@@ -59,11 +59,16 @@ Defaults in `~/.config/meowrch/wallpaper.conf`:
 | Photos | `~/.local/share/wallpapers` (extensions: png, jpg, jpeg, webp, gif, bmp, avif) |
 | Videos | `~/.local/share/wallpapers` (mp4, mkv, webm, mov, m4v, avi) |
 | Wallpaper Engine | Steam workshop `431960` in the usual library paths, plus any folder holding a `project.json` |
-| Shaders | `~/.config/neowall/shaders`, `~/.local/share/neowall/shaders`, `/usr/share/neowall/shaders` |
+| Shaders | `~/.config/neowall/shaders`, `~/.local/share/neowall/shaders` |
 
 One folder holds photos and videos because the extension tells them apart; a
 subdirectory with `project.json` is a Wallpaper Engine project. Add more
 folders by editing the `WALLPAPER_*_DIRS` arrays.
+
+`/usr/share/neowall/shaders` is not searched by default. The `neowall` package
+installs about twenty demo shaders there, and listing them buried Meowrch's own
+wallpapers in the picker. The files stay on disk untouched, so package upgrades
+keep working; add the path to `WALLPAPER_SHADER_DIRS` to see them again.
 
 ### Adding wallpapers
 
@@ -89,16 +94,16 @@ To use a scene you made yourself, point `WALLPAPER_ENGINE_DIRS` at the folder
 that contains its `project.json`. In the picker you can also pass a bare
 workshop id: `meowrch-wallpaper apply --kind engine 1845706469`.
 
-**Shaders.** Install `neowall`, which ships about twenty shaders:
+**Shaders.** Install `neowall`:
 
 ```bash
 yay -S neowall-bin
 ```
 
-Your own shaders go into `~/.config/neowall/shaders/`; `neowall new <name>`
-scaffolds one there. Shadertoy exports convert with
-`neowall import export.json <name>`. The manager lists whatever is in
-`WALLPAPER_SHADER_DIRS` and never edits the user's own
+Meowrch's own shaders are installed into `~/.config/neowall/shaders/`; your
+own go there too, and `neowall new <name>` scaffolds one. Shadertoy exports
+convert with `neowall import export.json <name>`. The manager lists whatever is
+in `WALLPAPER_SHADER_DIRS` and never edits the user's own
 `~/.config/neowall/config.vibe`.
 
 ## State
