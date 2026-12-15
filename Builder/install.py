@@ -146,6 +146,23 @@ class Builder:
             raise
 
 
+    @staticmethod
+    def apply_default_theme() -> None:
+        pawlette = shutil.which("pawlette")
+        if not pawlette:
+            logger.warning("Pawlette is not installed; theme templates were not rendered.")
+            return
+
+        state_home = Path(os.environ.get("XDG_STATE_HOME", ""))
+        if not state_home.is_absolute():
+            state_home = Path.home() / ".local/state"
+        palette = state_home / "pawlette/active_palette.json"
+        args = ["render"] if palette.is_file() else ["apply", "theme", "catppuccin-mocha"]
+        try:
+            subprocess.run([pawlette, *args, "--skip-plugins"], check=True, timeout=180)
+        except (OSError, subprocess.SubprocessError) as error:
+            logger.warning(f"Could not render Pawlette templates: {error}")
+
     def write_mewline_config(self) -> None:
         """Record the AUR helper for the Mewline bar.
 
