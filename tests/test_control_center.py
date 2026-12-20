@@ -231,6 +231,12 @@ class NightLightTest(unittest.TestCase):
         self.box.run("night-light.sh", "on", XDG_SESSION_TYPE="x11", DISPLAY=":0")
         self.assertTrue(self.box.read_prefs()["nightLightActive"])
 
+    def test_fresh_install_creates_the_shared_prefs_file(self):
+        # No mewline-qs has run yet, so settings_prefs.json does not exist.
+        self.box.stub("redshift")
+        self.box.run("night-light.sh", "on", XDG_SESSION_TYPE="x11", DISPLAY=":0")
+        self.assertTrue(self.box.read_prefs()["nightLightActive"])
+
     def test_temperature_comes_from_the_saved_setting(self):
         self.box.write_prefs(nightLightActive=False,
                              nightLightTemperature=3800)
@@ -331,6 +337,11 @@ class DndTest(unittest.TestCase):
 
     def test_native_toggle_mirrors_state_into_mewline_prefs(self):
         self.box.write_prefs(dndEnabled=False)
+        self.swaync("false")
+        self.box.run("dnd-toggle.sh", "on")
+        self.assertTrue(self.box.read_prefs()["dndEnabled"])
+
+    def test_fresh_install_creates_the_shared_prefs_file(self):
         self.swaync("false")
         self.box.run("dnd-toggle.sh", "on")
         self.assertTrue(self.box.read_prefs()["dndEnabled"])

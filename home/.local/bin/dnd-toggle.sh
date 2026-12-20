@@ -42,16 +42,28 @@ fail() {
 PREFS_FILE="$HOME/.cache/quickshell/settings_prefs.json"
 
 prefs_set_if_changed() {
-    [[ -r "$PREFS_FILE" ]] || return 0
     command -v jq >/dev/null 2>&1 || return 0
     local key="$1" want="$2" current tmp
-    current=$(jq -r --arg key "$key" '.[$key] // empty' "$PREFS_FILE" 2>/dev/null)
-    [[ "$current" == "$want" ]] && return 0
+    mkdir -p "$(dirname "$PREFS_FILE")" 2>/dev/null || return 0
+    if [[ -r "$PREFS_FILE" ]]; then
+        current=$(jq -r --arg key "$key" '.[$key] // empty' "$PREFS_FILE" 2>/dev/null)
+        [[ "$current" == "$want" ]] && return 0
+        tmp="$PREFS_FILE.tmp.$$"
+        if jq --arg key "$key" --argjson value "$want" '.[$key] = $value' \
+            "$PREFS_FILE" >"$tmp" 2>/dev/null; then
+            chmod 600 "$tmp" 2>/dev/null || true
+            mv -f "$tmp" "$PREFS_FILE"
+        else
+            rm -f "$tmp"
+        fi
+        return 0
+    fi
+    # First run before quickshell ever wrote its settings: create the file with
+    # just this key so the next mewline-qs start picks the state up.
     tmp="$PREFS_FILE.tmp.$$"
-    if jq --arg key "$key" --argjson value "$want" '.[$key] = $value' \
-        "$PREFS_FILE" >"$tmp" 2>/dev/null; then
+    if jq -n --arg key "$key" --argjson value "$want" '{($key): $value}' >"$tmp" 2>/dev/null; then
         chmod 600 "$tmp" 2>/dev/null || true
-        mv -f "$tmp" "$PREFS_FILE"
+        mv -f "$tmp" "$PREFS_FILE" 2>/dev/null || rm -f "$tmp"
     else
         rm -f "$tmp"
     fi
