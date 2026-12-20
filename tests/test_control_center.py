@@ -51,7 +51,7 @@ class Sandbox:
         self.sys.mkdir()
         for tool in ("bash", "cat", "date", "printf", "sed", "sleep", "tr",
                      "wc", "awk", "basename", "dirname", "mkdir", "rm", "pkill",
-                     "setsid", "grep", "head", "sort", "uniq"):
+                     "setsid", "grep", "head", "sort", "uniq", "timeout"):
             real = shutil.which(tool, path="/usr/bin:/bin")
             if real:
                 (self.sys / tool).symlink_to(real)
@@ -89,7 +89,7 @@ class Sandbox:
             time.sleep(0.02)
         return self.calls()
 
-    def run(self, script, *args, **env_overrides):
+    def run(self, script, *args, timeout=60, **env_overrides):
         env = {**self.env, **env_overrides}
         return subprocess.run(
             ["bash", str(BIN / script), *args],
@@ -97,7 +97,7 @@ class Sandbox:
             text=True,
             env=env,
             stdin=subprocess.DEVNULL,
-            timeout=60,
+            timeout=timeout,
         )
 
     def cleanup(self):
@@ -196,28 +196,68 @@ class DndTest(unittest.TestCase):
         self.box = Sandbox()
         self.addCleanup(self.box.cleanup)
 
+    def swaync(self, state="false"):
+        """Stub swaync-client: -D/-dn/-df answer, -sw is skipped like the real tool."""
+        self.box.stub(
+            "swaync-client",
+            'for arg in "$@"; do\n'
+            '  case "$arg" in\n'
+            f'    -D) echo {state}; exit 0;;\n'
+            '    -dn) echo true; exit 0;;\n'
+            '    -df) echo false; exit 0;;\n'
+            '  esac\n'
+            'done',
+        )
+
+    def dunst(self, state="false"):
+        self.box.stub(
+            "dunstctl",
+            'case "$1" in\n'
+            f'  is-paused) echo {state};;\n'
+            '  set-paused) exit 0;;\n'
+            'esac',
+        )
+
     def test_swaync_backend_toggles_on(self):
-        self.box.stub("swaync-client", "echo false")
+        self.swaync("false")
         result = self.box.run("dnd-toggle.sh", "on")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("swaync-client -dn", self.box.calls())
 
     def test_swaync_backend_toggles_off_when_enabled(self):
         # -D reports the current state; the toggle must turn it off.
-        self.box.stub("swaync-client", 'case "$1" in -D) echo true;; esac')
+        self.swaync("true")
         self.box.run("dnd-toggle.sh")
         self.assertIn("swaync-client -df", self.box.calls())
 
     def test_dunst_is_used_when_swaync_is_absent(self):
-        self.box.stub("dunstctl", 'case "$1" in is-paused) echo false;; esac')
+        self.dunst("false")
         result = self.box.run("dnd-toggle.sh", "on")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("dunstctl set-paused true", self.box.calls())
 
     def test_status_reports_the_raw_state(self):
-        self.box.stub("swaync-client", 'case "$1" in -D) echo true;; esac')
+        self.swaync("true")
         result = self.box.run("dnd-toggle.sh", "status")
         self.assertEqual(result.stdout.strip(), "on")
+
+    def test_dead_swaync_falls_back_to_dunst(self):
+        # swaync-client returns non-zero when the CC service cannot start; the
+        # probe must then try dunst instead of hanging or failing.
+        self.box.stub("swaync-client", 'echo "Will wait" >&2; exit 1')
+        self.dunst("false")
+        result = self.box.run("dnd-toggle.sh", "status")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "off")
+        self.assertIn("swaync-client -sw -D", " ".join(self.box.calls()))
+        self.assertIn("dunstctl is-paused", " ".join(self.box.calls()))
+
+    def test_no_backend_fails_instead_of_hanging(self):
+        self.box.stub("swaync-client", "exit 1")
+        self.box.stub("dunstctl", "exit 1")
+        result = self.box.run("dnd-toggle.sh", "status", timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no notification daemon", result.stderr)
 
 
 class ScreenRecordTest(unittest.TestCase):

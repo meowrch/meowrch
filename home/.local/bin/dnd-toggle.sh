@@ -11,13 +11,19 @@
 
 # Do Not Disturb: silence notification popups without stopping the daemon.
 #
-# The daemon differs per session, so the backend is detected rather than
-# assumed: swaync on Wayland (and when mewline-qs runs), dunst on X11.
+# The daemon differs per session, so the backend is probed rather than
+# assumed: swaync on Wayland, dunst on X11. Whichever answers wins.
 #
 # Usage:
 #   dnd-toggle.sh           toggle
 #   dnd-toggle.sh on|off    force a state
 #   dnd-toggle.sh status    print "on" or "off"
+
+# swaync-client waits forever for a CC service that is not running ("Will wait
+# for connection..."), which used to hang the control center menu on sessions
+# without swaync. Every call is bounded, and -sw returns at once when swaync is
+# absent.
+PROBE_TIMEOUT=2
 
 notify() {
     command -v notify-send >/dev/null 2>&1 && notify-send "$1" "$2" 2>/dev/null
@@ -30,40 +36,31 @@ fail() {
     exit 1
 }
 
-# swaync is the notification server on Wayland sessions, dunst on X11. Prefer
-# whichever is actually answering: a stale binary must not decide the backend.
-if command -v swaync-client >/dev/null 2>&1 && swaync-client -D >/dev/null 2>&1; then
-    BACKEND="swaync"
-elif command -v dunstctl >/dev/null 2>&1; then
-    BACKEND="dunst"
-elif command -v swaync-client >/dev/null 2>&1; then
-    BACKEND="swaync"
-else
-    fail "install swaync or dunst first"
-fi
+BACKEND=""
+state=""
 
-case "$BACKEND" in
-    swaync)
-        # -D prints "true"/"false"; -d toggles and prints the new state.
-        state=$(swaync-client -D 2>/dev/null)
-        translate() { [[ "$1" == "true" ]] && echo on || echo off; }
-        set_state() {
-            if [[ "$1" == "on" ]]; then
-                swaync-client -dn >/dev/null 2>&1
-            else
-                swaync-client -df >/dev/null 2>&1
-            fi
-        }
-        ;;
-    dunst)
-        # is-paused prints "true"/"false" when paused state is readable.
-        state=$(dunstctl is-paused 2>/dev/null)
-        translate() { [[ "$1" == "true" ]] && echo on || echo off; }
-        set_state() {
-            dunstctl set-paused "$([[ "$1" == "on" ]] && echo true || echo false)" >/dev/null 2>&1
-        }
-        ;;
-esac
+if command -v swaync-client >/dev/null 2>&1; then
+    state=$(timeout "$PROBE_TIMEOUT" swaync-client -sw -D 2>/dev/null) && BACKEND="swaync"
+fi
+if [[ -z "$BACKEND" ]] && command -v dunstctl >/dev/null 2>&1; then
+    state=$(timeout "$PROBE_TIMEOUT" dunstctl is-paused 2>/dev/null) && BACKEND="dunst"
+fi
+[[ -n "$BACKEND" ]] || fail "no notification daemon is answering (swaync or dunst)"
+
+translate() { [[ "$1" == "true" ]] && echo on || echo off; }
+
+set_state() {
+    if [[ "$BACKEND" == "swaync" ]]; then
+        if [[ "$1" == "on" ]]; then
+            timeout "$PROBE_TIMEOUT" swaync-client -dn >/dev/null 2>&1
+        else
+            timeout "$PROBE_TIMEOUT" swaync-client -df >/dev/null 2>&1
+        fi
+    else
+        timeout "$PROBE_TIMEOUT" dunstctl set-paused \
+            "$([[ "$1" == "on" ]] && echo true || echo false)" >/dev/null 2>&1
+    fi
+}
 
 case "${1:-toggle}" in
     status)
