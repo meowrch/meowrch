@@ -48,13 +48,21 @@ BASE = Packages(
             "dunst", "xorg-xsetroot", "picom", "maim",
             # quickshell.sh reads _NET_WM_NAME and the screen geometry;
             # mewline-qs requires both on bspwm.
-            "xorg-xprop", "xorg-xdpyinfo"
+            "xorg-xprop", "xorg-xdpyinfo",
+            # Control center OCR. The rest of the control center already has
+            # its tools here: redshift in common, ffmpeg in common, maim and
+            # xclip in this list, dunst above.
+            "tesseract", "tesseract-data-eng", "tesseract-data-rus"
 		],
 		hyprland_packages=[
 			"hyprland", "waybar", "hyprlock", "awww", "wl-clipboard",
             "xdg-desktop-portal-hyprland", "qt5-wayland", "qt6-wayland",
 			"xdg-desktop-portal-wlr", "hypridle", "hyprpicker", "wlr-randr",
-            "uwsm", "libnewt", "swaync", "wl-clip-persist", "grim", "slurp"
+            "uwsm", "libnewt", "swaync", "wl-clip-persist", "grim", "slurp",
+            # Control center: night light, screen recording and OCR.
+            # wf-recorder, grim and slurp are shared with screenshots.
+            "hyprsunset", "wf-recorder", "tesseract",
+            "tesseract-data-eng", "tesseract-data-rus"
         ],
 		niri_packages=[
 			##==> Compositor and session (uwsm wraps niri like hyprland)
@@ -76,7 +84,8 @@ BASE = Packages(
 			##==> Capture and clipboard (wlroots-protocol based, works as-is)
 			###########################################
 			"grim", "slurp", "wf-recorder", "hyprpicker", "wl-clipboard",
-			"wl-clip-persist", "swaync"
+			"wl-clip-persist", "swaync", "tesseract", "tesseract-data-eng",
+			"tesseract-data-rus"
         ]
 	),
 	aur=DistributionPackages(
