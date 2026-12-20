@@ -51,7 +51,8 @@ class Sandbox:
         self.sys.mkdir()
         for tool in ("bash", "cat", "date", "printf", "sed", "sleep", "tr",
                      "wc", "awk", "basename", "dirname", "mkdir", "rm", "pkill",
-                     "setsid", "grep", "head", "sort", "uniq", "timeout"):
+                     "setsid", "grep", "head", "sort", "uniq", "timeout",
+                     "jq", "chmod", "mv"):
             real = shutil.which(tool, path="/usr/bin:/bin")
             if real:
                 (self.sys / tool).symlink_to(real)
@@ -73,6 +74,15 @@ class Sandbox:
             "exit 0\n"
         )
         path.chmod(0o755)
+
+    def write_prefs(self, **values):
+        prefs = self.home / ".cache/quickshell/settings_prefs.json"
+        prefs.parent.mkdir(parents=True, exist_ok=True)
+        prefs.write_text(json.dumps(values))
+
+    def read_prefs(self):
+        prefs = self.home / ".cache/quickshell/settings_prefs.json"
+        return json.loads(prefs.read_text())
 
     def calls(self):
         if not self.call_log.exists():
@@ -152,8 +162,8 @@ class NightLightTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(
-            any("gammastep -O 3500" in call
-                for call in self.box.wait_for_call("gammastep -O 3500"))
+            any("gammastep -O 4500" in call
+                for call in self.box.wait_for_call("gammastep -O 4500"))
         )
 
     def test_x11_uses_the_one_shot_redshift_and_remembers_the_state(self):
@@ -163,7 +173,7 @@ class NightLightTest(unittest.TestCase):
             XDG_SESSION_TYPE="x11", DISPLAY=":0",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("redshift -P -O 3500", self.box.calls())
+        self.assertIn("redshift -P -O 4500", self.box.calls())
         marker = self.box.root / "run/meowrch-night-light.on"
         self.assertTrue(marker.exists())
 
@@ -189,6 +199,44 @@ class NightLightTest(unittest.TestCase):
         result = self.box.run("night-light.sh", "on", XDG_SESSION_TYPE="x11")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("install hyprsunset", result.stderr)
+
+    def test_quickshell_ipc_is_used_when_mewline_runs(self):
+        self.box.stub("pgrep", "echo 4242")
+        self.box.stub("qs", 'echo on')
+        result = self.box.run(
+            "night-light.sh", "toggle",
+            XDG_CURRENT_DESKTOP="Hyprland", XDG_SESSION_TYPE="wayland",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "on")
+        calls = self.box.calls()
+        self.assertTrue(
+            any(c.startswith("qs ipc --pid 4242 call controlcenter nightLight toggle")
+                for c in calls), calls)
+        # mewline owns the backend; the script must not poke hyprsunset as well.
+        self.assertFalse(any(c.startswith("hyprsunset") for c in calls), calls)
+
+    def test_quickshell_ipc_reports_status(self):
+        self.box.stub("pgrep", "echo 4242")
+        self.box.stub("qs", 'echo off')
+        result = self.box.run("night-light.sh", "status", XDG_SESSION_TYPE="wayland")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "off")
+        self.assertTrue(any("nightLight status" in c for c in self.box.calls()))
+
+    def test_native_toggle_mirrors_state_into_mewline_prefs(self):
+        self.box.write_prefs(nightLightActive=False,
+                             nightLightTemperature=4500)
+        self.box.stub("redshift")
+        self.box.run("night-light.sh", "on", XDG_SESSION_TYPE="x11", DISPLAY=":0")
+        self.assertTrue(self.box.read_prefs()["nightLightActive"])
+
+    def test_temperature_comes_from_the_saved_setting(self):
+        self.box.write_prefs(nightLightActive=False,
+                             nightLightTemperature=3800)
+        self.box.stub("redshift")
+        self.box.run("night-light.sh", "on", XDG_SESSION_TYPE="x11", DISPLAY=":0")
+        self.assertIn("redshift -P -O 3800", self.box.calls())
 
 
 class DndTest(unittest.TestCase):
@@ -258,6 +306,34 @@ class DndTest(unittest.TestCase):
         result = self.box.run("dnd-toggle.sh", "status", timeout=10)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no notification daemon", result.stderr)
+
+    def test_quickshell_ipc_is_used_when_mewline_runs(self):
+        self.box.stub("swaync-client", "exit 1")
+        self.box.stub("pgrep", "printf '4242\\n'")
+        self.box.stub("qs", "echo on")
+        result = self.box.run("dnd-toggle.sh", "toggle")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "on")
+        calls = self.box.calls()
+        self.assertTrue(
+            any(c.startswith("qs ipc --pid 4242 call controlcenter dnd toggle")
+                for c in calls), calls)
+        # mewline mirrors the bit to swaync/dunst itself; no double toggle here.
+        self.assertFalse(any(c.startswith("swaync-client -dn") for c in calls))
+
+    def test_quickshell_ipc_reports_status(self):
+        self.box.stub("pgrep", "printf '4242\\n'")
+        self.box.stub("qs", "echo on")
+        result = self.box.run("dnd-toggle.sh", "status")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "on")
+        self.assertTrue(any("dnd status" in c for c in self.box.calls()))
+
+    def test_native_toggle_mirrors_state_into_mewline_prefs(self):
+        self.box.write_prefs(dndEnabled=False)
+        self.swaync("false")
+        self.box.run("dnd-toggle.sh", "on")
+        self.assertTrue(self.box.read_prefs()["dndEnabled"])
 
 
 class ScreenRecordTest(unittest.TestCase):
@@ -424,6 +500,51 @@ class OcrTest(unittest.TestCase):
         self.assertTrue(any(c.startswith("maim -g") for c in calls), calls)
         self.assertTrue(any(c.startswith("xclip -selection clipboard") for c in calls), calls)
         self.assertEqual((self.box.root / "calls.clip").read_text(), "x11 text")
+
+
+class DoNotDisturbWrapperTest(unittest.TestCase):
+    """The waybar/polybar DND module keeps its icon contract but shares state."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.cleanup)
+
+    def delegate(self, state):
+        stub = self.box.bin / "dnd-toggle.sh"
+        stub.write_text(
+            "#!/bin/bash\n"
+            'printf "%s\\n" "dnd-toggle $*" >> "$CALL_LOG"\n'
+            f'echo "{state}"\n'
+        )
+        stub.chmod(0o755)
+
+    def test_status_shows_the_disabled_icon_when_dnd_is_on(self):
+        self.delegate("on")
+        result = self.box.run(
+            "do-not-disturb.sh", "--status",
+            "--enabled-color", "#111111", "--disabled-color", "#222222",
+            XDG_BIN_HOME=str(self.box.bin), XDG_SESSION_TYPE="wayland",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("<span color=\"#222222\">", result.stdout)
+
+    def test_status_shows_the_enabled_icon_when_dnd_is_off(self):
+        self.delegate("off")
+        result = self.box.run(
+            "do-not-disturb.sh", "--status",
+            "--enabled-color", "#111111", "--disabled-color", "#222222",
+            XDG_BIN_HOME=str(self.box.bin), XDG_SESSION_TYPE="wayland",
+        )
+        self.assertIn("<span color=\"#111111\">", result.stdout)
+
+    def test_click_delegates_the_toggle(self):
+        self.delegate("off")
+        result = self.box.run(
+            "do-not-disturb.sh",
+            XDG_BIN_HOME=str(self.box.bin), XDG_SESSION_TYPE="wayland",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("dnd-toggle toggle", self.box.calls())
 
 
 class MenuDispatchTest(unittest.TestCase):
