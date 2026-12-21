@@ -135,6 +135,15 @@ class Sandbox:
         return found
 
 
+def process_alive(pid):
+    """True when pid is running (a zombie counts as gone)."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return False
+    return stat.rsplit(")", 1)[1].split()[0] != "Z"
+
+
 class NightLightTest(unittest.TestCase):
     def setUp(self):
         self.box = Sandbox()
@@ -373,9 +382,11 @@ class ScreenRecordTest(unittest.TestCase):
 
         status = self.box.run("screen-record.sh", "status", XDG_SESSION_TYPE="wayland")
         self.assertTrue(status.stdout.startswith("recording"), status.stdout)
+        pid = int((self.box.root / "run/meowrch-screen-record.pid").read_text().strip())
 
         stopped = self.box.run("screen-record.sh", "stop", XDG_SESSION_TYPE="wayland")
         self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        self.assertFalse(process_alive(pid), "recorder survived stop")
 
         status = self.box.run("screen-record.sh", "status", XDG_SESSION_TYPE="wayland")
         self.assertEqual(status.stdout.strip(), "idle")
@@ -415,6 +426,20 @@ class ScreenRecordTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("exited immediately", result.stderr)
         self.assertFalse((self.box.root / "run/meowrch-screen-record.pid").exists())
+
+    def test_x11_region_uses_x11grab_comma_offset(self):
+        self.box.stub("slop", 'echo "400x200+100+100"')
+        self.box.stub("ffmpeg", "trap 'exit 0' INT\nwhile true; do sleep 0.05; done")
+        result = self.box.run(
+            "screen-record.sh", "region", XDG_SESSION_TYPE="x11", DISPLAY=":0",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(
+            any("ffmpeg" in call and "-i :0+100,100" in call
+                for call in self.box.calls()),
+            self.box.calls(),
+        )
+        self.box.run("screen-record.sh", "stop", XDG_SESSION_TYPE="x11")
 
     def test_x11_uses_ffmpeg_x11grab(self):
         self.box.stub("ffmpeg", "trap 'exit 0' INT\nwhile true; do sleep 0.05; done")

@@ -198,7 +198,13 @@ def check_meowrch_tools_updated() -> None:
 
     if outdated_info:
         parts = outdated_info.split()
-        available_version = parts[-1] if len(parts) >= 4 else "a newer version"
+        available_version = "a newer version"
+        if "->" in parts:
+            index = parts.index("->")
+            if index + 1 < len(parts):
+                available_version = parts[index + 1]
+        elif len(parts) >= 4:
+            available_version = parts[-1]
         helper = PackageManager.detect_aur_helper() or "yay"
         fail(
             f"meowrch-tools is outdated "
@@ -524,6 +530,10 @@ def step_backup_config() -> None:
     has not updated meowrch-tools yet is running one that does not. The consent
     text promises a backup, so make sure one exists.
     """
+    if os.environ.get("MEOWRCH_SKIP_BACKUP"):
+        info("MEOWRCH_SKIP_BACKUP is set — skipping the pre-migration backup.")
+        return
+
     if os.environ.get("MEOWRCH_UPDATE_BACKUP"):
         # The updater told us where its snapshot is.
         info(f"Pre-migration backup: {os.environ['MEOWRCH_UPDATE_BACKUP']}")

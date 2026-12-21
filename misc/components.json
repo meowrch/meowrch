@@ -21,7 +21,10 @@
         "picom",
         "maim",
         "xorg-xprop",
-        "xorg-xdpyinfo"
+        "xorg-xdpyinfo",
+        "tesseract",
+        "tesseract-data-eng",
+        "tesseract-data-rus"
       ],
       "aur": [
         "xkb-switch",
@@ -59,7 +62,12 @@
         "swaync",
         "wl-clip-persist",
         "grim",
-        "slurp"
+        "slurp",
+        "hyprsunset",
+        "wf-recorder",
+        "tesseract",
+        "tesseract-data-eng",
+        "tesseract-data-rus"
       ],
       "aur": [
         "hyprprop",
@@ -95,7 +103,10 @@
         "hyprpicker",
         "wl-clipboard",
         "wl-clip-persist",
-        "swaync"
+        "swaync",
+        "tesseract",
+        "tesseract-data-eng",
+        "tesseract-data-rus"
       ],
       "aur": [],
       "owns": [

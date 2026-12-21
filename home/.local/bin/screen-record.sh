@@ -63,13 +63,29 @@ stop_recording() {
     local pid
     pid=$(recorder_pid) || { rm -f "$PID_FILE" "$RUNTIME_FILE"; return 0; }
     # SIGINT lets the muxer write the file trailer; SIGTERM/SIGKILL leave a
-    # truncated, unplayable recording.
+    # truncated, unplayable recording. Escalate only when the recorder ignores
+    # the interrupt (background jobs of a non-interactive shell inherit SIG_IGN).
     kill -INT "$pid" 2>/dev/null
     local waited=0
     while kill -0 "$pid" 2>/dev/null && ((waited < 50)); do
         sleep 0.1
         waited=$((waited + 1))
     done
+    if kill -0 "$pid" 2>/dev/null; then
+        kill -TERM "$pid" 2>/dev/null
+        waited=0
+        while kill -0 "$pid" 2>/dev/null && ((waited < 20)); do
+            sleep 0.1
+            waited=$((waited + 1))
+        done
+    fi
+    if kill -0 "$pid" 2>/dev/null; then
+        kill -KILL "$pid" 2>/dev/null
+        sleep 0.2
+    fi
+    if kill -0 "$pid" 2>/dev/null; then
+        fail "recorder $pid did not stop"
+    fi
     rm -f "$PID_FILE" "$RUNTIME_FILE"
     notify "Screen record" "Saved to ${DIR##*/}"
 }
@@ -104,13 +120,15 @@ start_recording() {
     local cmd=()
     if [[ "$SESSION_TYPE" == "x11" ]]; then
         command -v ffmpeg >/dev/null 2>&1 || fail "install ffmpeg first"
-        local size offset
+        local size offset x y
         if [[ -n "$region" ]]; then
-            # slop prints WxH+X+Y; x11grab wants them as separate arguments.
+            # slop prints WxH+X+Y; x11grab wants :display+X,Y (comma, not plus).
             size="${region%%+*}"
             offset="${region#*+}"
+            x="${offset%%+*}"
+            y="${offset##*+}"
             cmd=(ffmpeg -y -f x11grab -framerate 30 -video_size "$size"
-                 -i "${DISPLAY:-:0}+${offset}")
+                 -i "${DISPLAY:-:0}+${x},${y}")
         else
             local dims
             dims=$(xdpyinfo 2>/dev/null | awk '/dimensions:/ {print $2; exit}')

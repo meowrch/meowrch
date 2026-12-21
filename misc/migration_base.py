@@ -247,9 +247,15 @@ def check_meowrch_tools_updated() -> None:
                 outdated_info = aur_check.stdout.strip()
 
     if outdated_info:
-        # Format: "meowrch-tools 1.0.0 -> 1.1.0"
+        # Format: "meowrch-tools 1.0.0 -> 1.1.0" (yay/paru may append "[12d22h]")
         parts = outdated_info.split()
-        available_version = parts[-1] if len(parts) >= 4 else "a newer version"
+        available_version = "a newer version"
+        if "->" in parts:
+            index = parts.index("->")
+            if index + 1 < len(parts):
+                available_version = parts[index + 1]
+        elif len(parts) >= 4:
+            available_version = parts[-1]
         # meowrch-tools is only published on the AUR, so `pacman -S` cannot
         # install it — point at the AUR helper the user actually has.
         helper = PackageManager.detect_aur_helper() or "yay"
