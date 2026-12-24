@@ -315,12 +315,14 @@ class GitHubSync:
             fail(
                 f"Invalid tracked path (must start with 'home/'): {repo_rel_path}"
             )
-        home = Path.home()
+        home = Path.home().resolve()
         target = home / path.relative_to("home")
         # "home/../etc/passwd" satisfies the prefix check but resolves outside
-        # the home directory. Resolve before writing anything.
+        # the home directory. Validate the parent, not the final component: a
+        # tracked file may be a symlink (a dev checkout links it into the
+        # repo), and sync_file replaces the link instead of following it.
         try:
-            target.resolve().relative_to(home.resolve())
+            target.parent.resolve().relative_to(home)
         except ValueError:
             fail(f"Tracked path escapes the home directory: {repo_rel_path}")
         return target
@@ -391,10 +393,20 @@ class GitHubSync:
         content = self.fetch_file(repo_rel_path)
         target = dest if dest is not None else self._to_user_path(repo_rel_path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content)
-        if executable:
-            mode = target.stat().st_mode
-            target.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        # Atomic replace: never leave a truncated file, and replace a symlink
+        # at the target instead of following it outside the home directory.
+        tmp = target.with_name(f".{target.name}.tmp.{os.getpid()}")
+        try:
+            tmp.write_bytes(content)
+            if target.exists() and not target.is_symlink():
+                tmp.chmod(stat.S_IMODE(target.stat().st_mode))
+            if executable:
+                mode = tmp.stat().st_mode
+                tmp.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+            os.replace(tmp, target)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
         info(f"Updated {target}")
         return target
 

@@ -232,10 +232,13 @@ class GitHubSync:
         path = Path(repo_rel_path)
         if not str(path).startswith("home/"):
             fail(f"Invalid tracked path (must start with 'home/'): {repo_rel_path}")
-        home = Path.home()
+        home = Path.home().resolve()
         target = home / path.relative_to("home")
+        # Validate the parent directory, not the final component: a tracked
+        # file may be a symlink (a dev checkout often links it into the repo),
+        # and sync_file replaces that link atomically instead of following it.
         try:
-            target.resolve().relative_to(home.resolve())
+            target.parent.resolve().relative_to(home)
         except ValueError:
             fail(f"Tracked path escapes the home directory: {repo_rel_path}")
         return target
@@ -309,10 +312,21 @@ class GitHubSync:
         content = self.fetch_file(repo_rel_path)
         target = self._to_user_path(repo_rel_path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content)
-        if executable:
-            mode = target.stat().st_mode
-            target.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        # Write through a temp file and replace: an interrupted download must
+        # not leave a truncated config, and a symlink at the target must be
+        # replaced rather than followed outside the home directory.
+        tmp = target.with_name(f".{target.name}.tmp.{os.getpid()}")
+        try:
+            tmp.write_bytes(content)
+            if target.exists() and not target.is_symlink():
+                tmp.chmod(stat.S_IMODE(target.stat().st_mode))
+            if executable:
+                mode = tmp.stat().st_mode
+                tmp.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+            os.replace(tmp, target)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
         info(f"Updated {target}")
         return target
 

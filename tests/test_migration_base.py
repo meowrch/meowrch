@@ -143,6 +143,28 @@ def test_traversal_out_of_home_is_rejected(sync, monkeypatch):
         gh.sync_file("home/../etc/passwd")
 
 
+def test_symlink_target_is_replaced_not_followed(sync, monkeypatch, tmp_path):
+    """A dev checkout often symlinks a config into a repo outside $HOME.
+
+    The migration must replace the link with the downloaded file instead of
+    writing through it (or refusing the file as an escape).
+    """
+    gh, home = sync
+    outside = tmp_path.parent / (tmp_path.name + "-outside")
+    outside.write_text("keep")
+    try:
+        link = home / ".config" / "linked.conf"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(outside)
+        _serve(monkeypatch, b"new-content")
+        target = gh.sync_file("home/.config/linked.conf")
+        assert target.read_text() == "new-content"
+        assert not target.is_symlink()
+        assert outside.read_text() == "keep"
+    finally:
+        outside.unlink(missing_ok=True)
+
+
 def test_fetch_failure_reports_the_url(sync, monkeypatch):
     from urllib.error import HTTPError
 
