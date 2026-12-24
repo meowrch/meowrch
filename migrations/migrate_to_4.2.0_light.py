@@ -239,15 +239,16 @@ class GitHubSync:
         return target
 
     def _fetch_bytes(self, repo_rel_path: str) -> bytes:
-        # Tags in this repository have no "v" prefix, but a maintainer can cut
-        # one by accident and the release workflow accepts both forms. Try the
-        # plain tag first, then the prefixed one, instead of failing every fetch.
+        # Release tags use the "v" prefix; try it first so a plain-tag miss
+        # does not cost an extra 404 request per file. The plain spelling
+        # stays as a fallback for older tags.
         #
-        # Retry transient failures: a single TLS handshake timeout used to abort
-        # the migration after some files were already written, leaving the user
-        # on a half-updated system. Only a 404 moves on to the next tag.
+        # Retry transient failures: TLS resets, timeouts and 429/5xx replies
+        # used to abort the migration after some files were already written,
+        # leaving the user on a half-updated system. Only a 404 moves on to
+        # the next tag.
         last_error = ""
-        for tag in (self.tag, f"v{self.tag}"):
+        for tag in (f"v{self.tag}", self.tag):
             url = (
                 f"https://raw.githubusercontent.com/{self.repo}"
                 f"/refs/tags/{tag}/{repo_rel_path}"
@@ -265,8 +266,17 @@ class GitHubSync:
                     if exc.code == 404:
                         # This tag does not have the file; try the next spelling.
                         break
-                    # Any other status is not going to improve by retrying.
-                    raise RuntimeError(last_error)
+                    if exc.code not in (429, 500, 502, 503, 504) or attempt == FETCH_ATTEMPTS:
+                        raise RuntimeError(last_error)
+                    retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                    delay = FETCH_BACKOFF * attempt
+                    if retry_after and str(retry_after).isdigit():
+                        delay = min(int(retry_after), 30)
+                    info(
+                        f"HTTP {exc.code} fetching {repo_rel_path} "
+                        f"(attempt {attempt}/{FETCH_ATTEMPTS}); retrying in {delay}s"
+                    )
+                    time.sleep(delay)
                 except (URLError, OSError) as exc:
                     reason = getattr(exc, "reason", exc)
                     last_error = f"{url} → {reason}"
@@ -327,7 +337,7 @@ REPO = "meowrch/meowrch"
 
 # Network reads are retried: a single TLS timeout must not abort a
 # migration that has already rewritten part of the config tree.
-FETCH_ATTEMPTS = 4
+FETCH_ATTEMPTS = 5
 FETCH_TIMEOUT = 20
 FETCH_BACKOFF = 2
 
@@ -602,6 +612,20 @@ def step_sync_configs() -> None:
             continue
         if index % 10 == 0 or index == len(SYNC_PATHS):
             info(f"  {index}/{len(SYNC_PATHS)} files written")
+
+    if failed:
+        # One more pass for files that hit a transient error during the loop;
+        # a single flaky connection should not make the user re-run everything.
+        info(f"Retrying {len(failed)} file(s) that failed to download...")
+        still_failed: list[tuple[str, str]] = []
+        for rel, reason in failed:
+            try:
+                gh.sync_file(rel, executable=(rel in EXECUTABLE_FILES))
+            except SystemExit:
+                still_failed.append((rel, reason))
+            except (RuntimeError, OSError) as error:
+                still_failed.append((rel, str(error)))
+        failed = still_failed
 
     if failed:
         details = "\n".join(f"  - {rel} ({reason})" for rel, reason in failed)

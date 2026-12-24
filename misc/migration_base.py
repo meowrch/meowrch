@@ -330,28 +330,35 @@ class GitHubSync:
     # ------------------------------------------------------------------
 
     def _fetch_bytes(self, repo_rel_path: str) -> bytes:
-        # Accept both "4.2.0" and "v4.2.0": the release workflow tolerates the
-        # prefix, so a mistyped tag must not turn every fetch into a 404.
+        # Accept both "4.2.0" and "v4.2.0"; try the v-prefixed tag first
+        # because release tags carry it, and keep the plain spelling as a
+        # fallback. Transient network and 429/5xx errors are retried.
         last_error = ""
-        for tag in (self.tag, f"v{self.tag}"):
+        for tag in (f"v{self.tag}", self.tag):
             url = (
                 f"https://raw.githubusercontent.com/{self.repo}"
                 f"/refs/tags/{tag}/{repo_rel_path}"
             )
-            req = Request(
-                url,
-                headers={"User-Agent": f"{self._USER_AGENT_PREFIX}/{tag}"},
-            )
-            try:
-                with urlopen(req, timeout=25) as resp:
-                    return resp.read()
-            except HTTPError as exc:
-                last_error = f"{url} → HTTP {exc.code}"
-                if exc.code != 404:
-                    break
-            except URLError as exc:
-                last_error = f"{url} → {exc.reason}"
-                break
+            for attempt in range(1, 5):
+                req = Request(
+                    url,
+                    headers={"User-Agent": f"{self._USER_AGENT_PREFIX}/{tag}"},
+                )
+                try:
+                    with urlopen(req, timeout=25) as resp:
+                        return resp.read()
+                except HTTPError as exc:
+                    last_error = f"{url} → HTTP {exc.code}"
+                    if exc.code == 404:
+                        break
+                    if exc.code not in (429, 500, 502, 503, 504) or attempt == 4:
+                        raise RuntimeError(last_error)
+                    time.sleep(2 * attempt)
+                except (URLError, OSError) as exc:
+                    last_error = f"{url} → {getattr(exc, 'reason', exc)}"
+                    if attempt == 4:
+                        break
+                    time.sleep(2 * attempt)
         raise RuntimeError(last_error or "unknown error")
 
     # ------------------------------------------------------------------
