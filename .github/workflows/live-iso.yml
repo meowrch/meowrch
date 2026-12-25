@@ -4,6 +4,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Attach the built ISO to this existing release tag (e.g. v4.3.0)'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -17,10 +22,13 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Check VERSION matches the release tag
-        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
         run: |
+          tag="${RELEASE_TAG:-$INPUT_TAG}"
+          [ -n "$tag" ] || exit 0
           version="$(cat VERSION)"
-          tag="${{ github.event.release.tag_name }}"
           expected="${tag#v}"
           echo "VERSION=$version, release tag=$tag"
           if [ "$version" != "$expected" ]; then
@@ -60,9 +68,11 @@ jobs:
           compression-level: 0
 
       - name: Upload ISO to the GitHub release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
-            out/meowrch-*.iso out/meowrch-*.iso.sha256 --clobber
+          tag="${RELEASE_TAG#v}"
+          tag="v${tag}"
+          gh release upload "$tag" out/meowrch-*.iso out/meowrch-*.iso.sha256 --clobber
