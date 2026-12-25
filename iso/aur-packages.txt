@@ -1,0 +1,12 @@
+# AUR packages built into the local [meowrch-live] repository for the ISO.
+# Packages already available in core/extra/multilib/chaotic-aur are installed
+# directly and do not need to be listed here.
+bibata-cursor-theme-bin
+firefox-gnome-theme
+meowrch-settings
+meowrch-tools
+mewline-qs
+nemo-tags
+pawlette
+tg-config
+xkb-switch

@@ -1,0 +1,68 @@
+name: Build live ISO
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  live-iso:
+    name: Build Meowrch Live ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check VERSION matches the release tag
+        if: github.event_name == 'release'
+        run: |
+          version="$(cat VERSION)"
+          tag="${{ github.event.release.tag_name }}"
+          expected="${tag#v}"
+          echo "VERSION=$version, release tag=$tag"
+          if [ "$version" != "$expected" ]; then
+            echo "::error::VERSION ($version) does not match release tag ($tag). Bump VERSION before publishing the release."
+            exit 1
+          fi
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Build live ISO
+        run: bash iso/build.sh
+
+      - name: Check ISO size for GitHub Releases
+        run: |
+          for iso in out/meowrch-*.iso; do
+            size="$(stat -c %s "$iso")"
+            echo "$iso: $size bytes"
+            if [ "$size" -gt 2147483648 ]; then
+              echo "::error::$iso exceeds GitHub's 2 GiB per-asset release limit"
+              exit 1
+            fi
+          done
+
+      - name: Show results
+        run: ls -lh out/
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: meowrch-live-iso
+          path: |
+            out/meowrch-*.iso
+            out/meowrch-*.iso.sha256
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload ISO to the GitHub release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            out/meowrch-*.iso out/meowrch-*.iso.sha256 --clobber

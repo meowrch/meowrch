@@ -1,0 +1,4 @@
+# Live-session welcome message shown on TTY logins.
+Meowrch Live: login as "meowrch" (password: "meowrch"), sudo is passwordless.
+This session runs from RAM -- your disks are not changed.
+Try Super+A (apps), Super+W (wallpapers), Super+T (themes), Super+P (control center).

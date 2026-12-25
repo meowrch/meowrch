@@ -549,3 +549,7 @@ backup/
 
 # ZCode session artifacts (plans, scratch files)
 .zcode/
+
+# Live ISO build artifacts
+.iso-cache/
+out/
