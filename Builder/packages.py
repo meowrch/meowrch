@@ -106,7 +106,7 @@ BASE = Packages(
 
             ##==> CLI-Tools
             ###########################################
-            "cava", "pokemon-colorscripts", "quickshell", "mewline-qs",
+            "cava", "pokemon-colorscripts-git", "quickshell", "mewline-qs",
             "xdotool",
 
             ##==> Fonts
