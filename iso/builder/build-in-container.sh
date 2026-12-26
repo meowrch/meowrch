@@ -76,6 +76,16 @@ setup_build_root() {
 
 configure_pacman() {
     mkdir -p "$BUILD/pacman/pkg"
+    # The builder image ships a two-mirror list; Fastly is fast in bursts but
+    # sometimes stalls, which makes pacman wait indefinitely. Prefer a few
+    # reliable mirrors so downloads stay steady.
+    cat > /etc/pacman.d/mirrorlist <<'EOF'
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
+Server = https://mirror.leaseweb.net/archlinux/$repo/os/$arch
+Server = https://archlinux.mirror.liteserver.nl/$repo/os/$arch
+Server = https://mirror.rackspace.com/archlinux/$repo/os/$arch
+Server = https://mirror.fcix.net/archlinux/$repo/os/$arch
+EOF
     if ! grep -q '^CacheDir' /etc/pacman.conf; then
         sed -i "/^\[options\]/a CacheDir = $BUILD/pacman/pkg" /etc/pacman.conf
     fi

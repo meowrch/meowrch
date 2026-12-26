@@ -13,6 +13,12 @@ desktop runs from the USB stick/RAM and **never touches your disks**.
   Meowrch theme/wallpaper manager and hotkeys work as on an installed system.
 - GPU drivers: Mesa (Intel/AMD), `nvidia-open` (NVIDIA Turing+), plus
   Intel/AMD VA-API packages. Microcode for Intel and AMD CPUs.
+- GLSL shader wallpapers via `neowall`, including the bundled Meowrch shaders.
+- Live rescue toolkit: GParted, TestDisk, ddrescue, smartmontools/gsmartcontrol,
+  nvme-cli, hdparm, hwinfo, lshw, pciutils, usbutils, dmidecode, parted,
+  gptfdisk, dosfstools, btrfs-progs, xfsprogs, exfatprogs, ntfs-3g,
+  f2fs-tools, fsarchiver, partclone, gpart, cryptsetup, lvm2, mdadm,
+  efibootmgr, nfs-utils, cifs-utils, rsync, arch-install-scripts.
 - Everything runs in RAM via archiso's overlay; changed files disappear after
   reboot.
 
@@ -51,9 +57,11 @@ Disable Secure Boot in firmware before booting the stick.
 
 The boot menu offers:
 
-- **Meowrch Live** — normal boot, runs from the stick with a RAM overlay.
-- **Meowrch Live (copy to RAM)** — copies the image to RAM first (4 GB+ RAM
-  recommended), after which the USB stick can be removed.
+- **Meowrch Live (run from USB)** — boots the squashfs straight from the
+  stick; only changed files live in RAM. Needs less RAM, the stick must stay
+  plugged in.
+- **Meowrch Live (copy to RAM)** — copies the whole image into RAM first
+  (4 GB+ RAM recommended), after which the USB stick can be removed.
 
 ## Test in QEMU
 

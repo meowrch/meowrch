@@ -57,4 +57,6 @@ set fish_greeting
 #####################################
 ##==> Fun Stuff
 #####################################
-pokemon-colorscripts --no-title -s -r 1,3,6
+if command -q pokemon-colorscripts
+    pokemon-colorscripts --no-title -s -r 1,3,6
+end

@@ -55,6 +55,8 @@ EXCLUDE = {
     "update-grub",
     # Not resolvable from the configured repositories right now.
     "hyprprop",
+    # The old AUR package is gone; LIVE_EXTRA pulls the Chaotic provider
+    # (pokemon-colorscripts-git) instead.
     "pokemon-colorscripts",
     # Optional GUI; not necessary for trying the desktop.
     "hotkeyhub-bin",
@@ -95,6 +97,43 @@ LIVE_EXTRA = [
     "vulkan-radeon",
     "intel-media-driver",
     "xf86-video-amdgpu",
+    # Wallpaper shader backend. Built from AUR (see iso/aur-packages.txt).
+    "neowall-bin",
+    # Shell greeting; Chaotic AUR provides the old `pokemon-colorscripts` name.
+    "pokemon-colorscripts-git",
+    # Live rescue and disk-repair toolkit.
+    "gparted",
+    "testdisk",
+    "ddrescue",
+    "smartmontools",
+    "gsmartcontrol",
+    "nvme-cli",
+    "hdparm",
+    "hwinfo",
+    "lshw",
+    "pciutils",
+    "usbutils",
+    "dmidecode",
+    "parted",
+    "gptfdisk",
+    "dosfstools",
+    "btrfs-progs",
+    "xfsprogs",
+    "exfatprogs",
+    "ntfs-3g",
+    "f2fs-tools",
+    "fsarchiver",
+    "partclone",
+    "gpart",
+    "cryptsetup",
+    "lvm2",
+    "mdadm",
+    "efibootmgr",
+    "nfs-utils",
+    "cifs-utils",
+    "rsync",
+    "arch-install-scripts",
+    "squashfs-tools",
 ]
 
 

@@ -10,3 +10,4 @@ nemo-tags
 pawlette
 tg-config
 xkb-switch
+neowall-bin

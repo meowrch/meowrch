@@ -28,7 +28,9 @@ mkdir -p out .iso-cache
 # can neither store permissions/symlinks nor ':' in package names, so let
 # build-in-container.sh create and mount an ext4 image instead.
 DOCKER_ARGS=()
-FS_TYPE="$(stat -f -c %T "$ROOT" 2>/dev/null || echo unknown)"
+# findmnt knows the real filesystem type (ntfs3, ntfs, vfat, exfat, ...);
+# `stat -f -c %T` reports "UNKNOWN (0x...)" for ntfs3, so it cannot be used.
+FS_TYPE="$(findmnt -T "$ROOT" -o FSTYPE -n 2>/dev/null | head -n1 || true)"
 case "$FS_TYPE" in
     ntfs*|fuseblk|vfat|msdos|exfat)
         ;;
