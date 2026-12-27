@@ -55,9 +55,6 @@ EXCLUDE = {
     "update-grub",
     # Not resolvable from the configured repositories right now.
     "hyprprop",
-    # The old AUR package is gone; LIVE_EXTRA pulls the Chaotic provider
-    # (pokemon-colorscripts-git) instead.
-    "pokemon-colorscripts",
     # Optional GUI; not necessary for trying the desktop.
     "hotkeyhub-bin",
 }
@@ -99,8 +96,6 @@ LIVE_EXTRA = [
     "xf86-video-amdgpu",
     # Wallpaper shader backend. Built from AUR (see iso/aur-packages.txt).
     "neowall-bin",
-    # Shell greeting; Chaotic AUR provides the old `pokemon-colorscripts` name.
-    "pokemon-colorscripts-git",
     # Live rescue and disk-repair toolkit.
     "gparted",
     "testdisk",

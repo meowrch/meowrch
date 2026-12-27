@@ -11,3 +11,4 @@ pawlette
 tg-config
 xkb-switch
 neowall-bin
+pokego-bin

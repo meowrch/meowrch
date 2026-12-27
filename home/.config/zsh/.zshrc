@@ -50,7 +50,9 @@ function y() {
 ##==> Shell Customization
 #####################################
 eval "$(starship init zsh)"
-if command -v pokemon-colorscripts >/dev/null 2>&1; then
+if command -v pokego >/dev/null 2>&1; then
+    pokego --no-title -s -r 1,3,6
+elif command -v pokemon-colorscripts >/dev/null 2>&1; then
     pokemon-colorscripts --no-title -s -r 1,3,6
 fi
 
