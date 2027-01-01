@@ -130,8 +130,8 @@ def get_ram_info():
 		}
 
 	total = str(round(svmem.total / (1024.0 ** 3), 2))
-	used = round(svmem.used / (1000 ** 2) / 1000, 2)
-	icons = get_icon(used, 0)
+	used = round(svmem.used / (1024.0 ** 3), 2)
+	icons = get_icon(svmem.percent, 0)
 	icon = icons.percent_icon
 	return {
 		'text': f"{icon} {str(used)} GB",
