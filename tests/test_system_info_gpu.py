@@ -420,7 +420,20 @@ sys.exit(int(os.environ['SMI_STATUS']))
             self.assertEqual((cpu["text"], cpu["critical"]), ("󰍛 94%", True))
             self.assertIn(" Temp: 69°C", cpu["tooltip"])
             stub.cpu_percent.assert_called_once_with(interval=1)
-            self.assertEqual(system_info.get_ram_info()["text"], "󰾆  3.0 GB")
+            self.assertEqual(system_info.get_ram_info()["text"], "󰾆  2.79 GB")
+
+    def test_ram_usage_units_and_critical_thresholds(self):
+        stub = SimpleNamespace(
+            virtual_memory=lambda: SimpleNamespace(
+                total=16 * 1024 ** 3,
+                used=15 * 1024 ** 3,
+                percent=93.8
+            )
+        )
+        with mock.patch.dict(sys.modules, {"psutil": stub}):
+            ram = system_info.get_ram_info()
+            self.assertIn("15.0/16.0 GB", ram["tooltip"])
+            self.assertTrue(ram["critical"])
 
     def test_waybar_json_warns_for_the_displayed_metric_only(self):
         device = self.card(self.AMD, "0x1002", "amdgpu", load=90, temp=89000)
